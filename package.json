@@ -1,0 +1,17 @@
+{
+  "name": "wanderops",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "set -a && source .env && set +a && pnpm -r --parallel --no-bail --filter './apps/*' run dev",
+    "dev:ai": "pnpm --filter ai-service run dev",
+    "dev:api": "set -a && source .env && set +a && pnpm --filter @workspace/api-server run dev",
+    "dev:web": "pnpm --filter @workspace/wander-ops run dev",
+    "build": "pnpm -r run build",
+    "typecheck": "pnpm -r run typecheck",
+    "typecheck:libs": "tsc -b tsconfig.json"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

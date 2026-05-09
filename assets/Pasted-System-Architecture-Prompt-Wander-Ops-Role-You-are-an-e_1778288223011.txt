@@ -1,0 +1,52 @@
+System Architecture Prompt: Wander-Ops
+Role: You are an expert Full-Stack Engineer and System Architect.
+Objective: Build a technical MVP for "Wander-Ops," a high-performance travel concierge SaaS designed for precision itinerary management.
+
+1. Product Summary
+Wander-Ops is a "Mission Control" for travelers and travel advisors. It transforms fragmented travel data into a structured, tactical dashboard. It must prioritize data integrity and a sleek, mechanical aesthetic.
+
+2. Page Architecture
+Auth/Onboarding: Secure login with role-based access (Advisor vs. Participant).
+
+Mission Control (Global Dashboard): A high-level view of all active and upcoming trips.
+
+The Command Center (Trip Builder): The primary workspace for Advisors to construct itineraries.
+
+The Field View (Participant Dashboard): A read-heavy, streamlined view for travelers to access their specific data.
+
+The Intake Pipe (CSV Review): A dedicated staging area for parsing and validating uploaded data.
+
+3. Database Schema (Normalized Relational Model)
+Construct a PostgreSQL-compliant schema using the following logic:
+
+Users: id, email, role (Admin/Advisor/Participant).
+
+Trips: id, advisor_id, name, start_date, end_date, status.
+
+Participants: id, trip_id, user_id (Linking users to specific trips).
+
+Itinerary_Items: id, trip_id, type (Flight/Lodging/Activity), start_time, end_time, location_json, raw_data_snapshot.
+
+Staging_Buffer: A temporary table to hold unvalidated CSV data for user review before it is committed to Itinerary_Items.
+
+4. Core Feature Implementation
+A. The Itinerary Pipe (CSV Upload & Review)
+
+Function: Implement a CSV parser that maps headers to the Itinerary_Items schema.
+
+The Review Logic: Create a middleware "Validation Pipe." If a row has missing required fields (e.g., missing timestamps or vague locations), flag it as Pending.
+
+UI Elements: A split-screen review interface. On the left, the "Raw Input"; on the right, the "Proposed Assignment." Users must click "Confirm" or "Remap" before data hits the production database.
+
+B. Group & Role Logic
+
+Advisors: Full CRUD permissions for all assigned Trips. Ability to "Invite Participant" via email, which links a User to a Trip record.
+
+Participants: Restricted view. They can "Append" notes or suggestions to an itinerary item, but cannot delete Advisor-created "Command" events.
+
+5. UI/UX Input Elements
+Global Inputs: Date-range pickers, high-density data tables, and searchable dropdowns for "Traveler Assignment."
+
+The Builder: A vertical timeline view where items can be manually added via a modal containing: Category, ISO-8601 Timestamp, Location String, and Notes.
+
+The Display: Use a "Mechanical Monolith" aesthetic—high contrast, dark theme, utilizing monospace fonts for data points to emphasize precision.

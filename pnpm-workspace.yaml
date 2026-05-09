@@ -1,0 +1,25 @@
+packages:
+  - 'apps/*'
+  - 'packages/*'
+allowBuilds:
+  '@clerk/shared': true
+  esbuild: true
+
+catalog:
+  '@tailwindcss/vite': '*'
+  '@tanstack/react-query': '*'
+  '@types/node': '*'
+  '@types/react': '*'
+  '@types/react-dom': '*'
+  '@vitejs/plugin-react': '*'
+  'class-variance-authority': '*'
+  'clsx': '*'
+  'drizzle-orm': '*'
+  'framer-motion': '*'
+  'lucide-react': '*'
+  'react': '*'
+  'react-dom': '*'
+  'tailwind-merge': '*'
+  'tailwindcss': '*'
+  'vite': '*'
+  'zod': '^4.4.3'

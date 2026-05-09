@@ -1,0 +1,1590 @@
+openapi: 3.1.0
+info:
+  # Do not change the title, if the title changes, the import paths will be broken
+  title: Api
+  version: 0.2.0
+  description: Wander-Ops API — luxury travel concierge SaaS
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+    description: Health operations
+  - name: trips
+    description: Trip management
+  - name: participants
+    description: Participant management
+  - name: events
+    description: Itinerary event management (rich schema with JSONB details)
+  - name: resources
+    description: Event resource management
+  - name: assets
+    description: Trip assets — lodging and local transportation records
+  - name: opportunities
+    description: Trip opportunities — non-binding interests and candidates
+  - name: notes
+    description: Trip notes — catch-all for nuances, tasks, and area knowledge
+  - name: groups
+    description: Travel group management
+  - name: locations
+    description: Location management
+  - name: staging
+    description: CSV staging buffer management
+  - name: users
+    description: User profile management
+  - name: dashboard
+    description: Dashboard summary endpoints
+
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+
+  /users/me:
+    get:
+      operationId: getMe
+      tags: [users]
+      summary: Get current user profile
+      responses:
+        "200":
+          description: Current user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+    patch:
+      operationId: updateMe
+      tags: [users]
+      summary: Update current user profile (role assignment)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateUserBody"
+      responses:
+        "200":
+          description: Updated user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+
+  /trips:
+    get:
+      operationId: listTrips
+      tags: [trips]
+      summary: List all trips accessible to the current user
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [active, upcoming, completed, archived]
+      responses:
+        "200":
+          description: List of trips
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Trip"
+    post:
+      operationId: createTrip
+      tags: [trips]
+      summary: Create a new trip (Advisor only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateTripBody"
+      responses:
+        "201":
+          description: Created trip
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Trip"
+
+  /trips/{tripId}:
+    get:
+      operationId: getTrip
+      tags: [trips]
+      summary: Get a trip by ID
+      parameters:
+        - name: tripId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Trip detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TripDetail"
+        "404":
+          description: Not found
+    patch:
+      operationId: updateTrip
+      tags: [trips]
+      summary: Update a trip
+      parameters:
+        - name: tripId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateTripBody"
+      responses:
+        "200":
+          description: Updated trip
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Trip"
+    delete:
+      operationId: deleteTrip
+      tags: [trips]
+      summary: Delete a trip
+      parameters:
+        - name: tripId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /trips/{tripId}/participants:
+    get:
+      operationId: listParticipants
+      tags: [participants]
+      summary: List participants for a trip
+      parameters:
+        - name: tripId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: List of participants
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Participant"
+    post:
+      operationId: inviteParticipant
+      tags: [participants]
+      summary: Invite a participant to a trip by email
+      parameters:
+        - name: tripId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InviteParticipantBody"
+      responses:
+        "201":
+          description: Participant created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Participant"
+
+  /trips/{tripId}/participants/{participantId}:
+    delete:
+      operationId: removeParticipant
+      tags: [participants]
+      summary: Remove a participant from a trip
+      parameters:
+        - name: tripId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: participantId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Removed
+
+  /trips/{tripId}/events:
+    get:
+      operationId: listItineraryEvents
+      tags: [events]
+      summary: List itinerary events for a trip (rich schema with typed JSONB details)
+      parameters:
+        - name: tripId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: eventType
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Itinerary events
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ItineraryEvent"
+    post:
+      operationId: createItineraryEvent
+      tags: [events]
+      summary: Create an itinerary event (Advisor/Admin only)
+      parameters:
+        - name: tripId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateItineraryEventBody"
+      responses:
+        "201":
+          description: Created itinerary event
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItineraryEvent"
+
+  /trips/{tripId}/events/{eventId}:
+    patch:
+      operationId: updateItineraryEvent
+      tags: [events]
+      summary: Update an itinerary event
+      parameters:
+        - name: tripId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: eventId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateItineraryEventBody"
+      responses:
+        "200":
+          description: Updated event
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItineraryEvent"
+    delete:
+      operationId: deleteItineraryEvent
+      tags: [events]
+      summary: Delete an itinerary event
+      parameters:
+        - name: tripId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: eventId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /trips/{tripId}/events/{eventId}/resources:
+    get:
+      operationId: listEventResources
+      tags: [resources]
+      summary: List resources for an event
+      parameters:
+        - name: tripId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: eventId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Event resources
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/EventResource"
+    post:
+      operationId: createEventResource
+      tags: [resources]
+      summary: Add a resource link to an event
+      parameters:
+        - name: tripId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: eventId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateEventResourceBody"
+      responses:
+        "201":
+          description: Created resource
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EventResource"
+
+  /trips/{tripId}/events/{eventId}/resources/{resourceId}:
+    delete:
+      operationId: deleteEventResource
+      tags: [resources]
+      summary: Remove a resource from an event
+      parameters:
+        - name: tripId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: eventId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: resourceId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /trips/{tripId}/groups:
+    get:
+      operationId: listTravelGroups
+      tags: [groups]
+      summary: List travel groups for a trip
+      parameters:
+        - name: tripId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Travel groups
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TravelGroup"
+    post:
+      operationId: createTravelGroup
+      tags: [groups]
+      summary: Create a travel group for a trip
+      parameters:
+        - name: tripId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateTravelGroupBody"
+      responses:
+        "201":
+          description: Created travel group
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TravelGroup"
+
+  /trips/{tripId}/groups/{groupId}:
+    delete:
+      operationId: deleteTravelGroup
+      tags: [groups]
+      summary: Delete a travel group
+      parameters:
+        - name: tripId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: groupId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /locations:
+    get:
+      operationId: listLocations
+      tags: [locations]
+      summary: List all saved locations
+      responses:
+        "200":
+          description: Locations
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Location"
+    post:
+      operationId: createLocation
+      tags: [locations]
+      summary: Create a new location
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateLocationBody"
+      responses:
+        "201":
+          description: Created location
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Location"
+
+  /trips/{tripId}/staging:
+    get:
+      operationId: listStagingItems
+      tags: [staging]
+      summary: List staging buffer items for a trip
+      parameters:
+        - name: tripId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Staging buffer items
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/StagingItem"
+    post:
+      operationId: uploadCsv
+      tags: [staging]
+      summary: Parse and upload CSV rows to the staging buffer
+      parameters:
+        - name: tripId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UploadCsvBody"
+      responses:
+        "201":
+          description: Staged items
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/StagingItem"
+
+  /trips/{tripId}/staging/{stagingId}/confirm:
+    post:
+      operationId: confirmStagingItem
+      tags: [staging]
+      summary: Confirm and commit a staging item to the itinerary
+      parameters:
+        - name: tripId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: stagingId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConfirmStagingBody"
+      responses:
+        "201":
+          description: Committed itinerary event
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItineraryEvent"
+
+  /trips/{tripId}/staging/{stagingId}:
+    delete:
+      operationId: discardStagingItem
+      tags: [staging]
+      summary: Discard a staging buffer item
+      parameters:
+        - name: tripId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: stagingId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Discarded
+
+  /trips/{tripId}/assets:
+    get:
+      operationId: listTripAssets
+      tags: [assets]
+      summary: List trip assets (lodging + local transport)
+      parameters:
+        - name: tripId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: category
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [lodging, transportation_local]
+      responses:
+        "200":
+          description: List of trip assets
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TripAsset"
+    post:
+      operationId: createTripAsset
+      tags: [assets]
+      summary: Create a trip asset
+      parameters:
+        - name: tripId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateTripAssetBody"
+      responses:
+        "201":
+          description: Created asset
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TripAsset"
+
+  /trips/{tripId}/assets/{assetId}:
+    patch:
+      operationId: updateTripAsset
+      tags: [assets]
+      summary: Update a trip asset
+      parameters:
+        - name: tripId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: assetId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateTripAssetBody"
+      responses:
+        "200":
+          description: Updated asset
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TripAsset"
+    delete:
+      operationId: deleteTripAsset
+      tags: [assets]
+      summary: Delete a trip asset
+      parameters:
+        - name: tripId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: assetId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /trips/{tripId}/opportunities:
+    get:
+      operationId: listOpportunities
+      tags: [opportunities]
+      summary: List trip opportunities
+      parameters:
+        - name: tripId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: List of opportunities
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Opportunity"
+    post:
+      operationId: createOpportunity
+      tags: [opportunities]
+      summary: Create a trip opportunity
+      parameters:
+        - name: tripId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateOpportunityBody"
+      responses:
+        "201":
+          description: Created opportunity
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Opportunity"
+
+  /trips/{tripId}/opportunities/{oppId}:
+    patch:
+      operationId: updateOpportunity
+      tags: [opportunities]
+      summary: Update a trip opportunity
+      parameters:
+        - name: tripId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: oppId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateOpportunityBody"
+      responses:
+        "200":
+          description: Updated opportunity
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Opportunity"
+    delete:
+      operationId: deleteOpportunity
+      tags: [opportunities]
+      summary: Delete a trip opportunity
+      parameters:
+        - name: tripId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: oppId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /trips/{tripId}/notes:
+    get:
+      operationId: listTripNotes
+      tags: [notes]
+      summary: List trip notes
+      parameters:
+        - name: tripId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: List of trip notes
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TripNote"
+    post:
+      operationId: createTripNote
+      tags: [notes]
+      summary: Create a trip note
+      parameters:
+        - name: tripId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateTripNoteBody"
+      responses:
+        "201":
+          description: Created note
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TripNote"
+
+  /trips/{tripId}/notes/{noteId}:
+    patch:
+      operationId: updateTripNote
+      tags: [notes]
+      summary: Update a trip note
+      parameters:
+        - name: tripId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: noteId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateTripNoteBody"
+      responses:
+        "200":
+          description: Updated note
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TripNote"
+    delete:
+      operationId: deleteTripNote
+      tags: [notes]
+      summary: Delete a trip note
+      parameters:
+        - name: tripId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: noteId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /dashboard/summary:
+    get:
+      operationId: getDashboardSummary
+      tags: [dashboard]
+      summary: Get high-level metrics
+      responses:
+        "200":
+          description: Dashboard summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardSummary"
+
+components:
+  schemas:
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+      required:
+        - status
+
+    User:
+      type: object
+      properties:
+        id:
+          type: integer
+        clerkId:
+          type: string
+        email:
+          type: string
+        role:
+          type: string
+          enum: [Admin, Advisor, Participant]
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - clerkId
+        - email
+        - role
+        - createdAt
+
+    UpdateUserBody:
+      type: object
+      properties:
+        role:
+          type: string
+          enum: [Advisor, Participant]
+
+    Location:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        address:
+          type: ["string", "null"]
+        latitude:
+          type: ["string", "null"]
+        longitude:
+          type: ["string", "null"]
+        googleMapsUrl:
+          type: ["string", "null"]
+        notes:
+          type: ["string", "null"]
+      required:
+        - id
+        - name
+
+    CreateLocationBody:
+      type: object
+      properties:
+        name:
+          type: string
+        address:
+          type: string
+        latitude:
+          type: string
+        longitude:
+          type: string
+        googleMapsUrl:
+          type: string
+        notes:
+          type: string
+      required:
+        - name
+
+    Trip:
+      type: object
+      properties:
+        id:
+          type: integer
+        advisorId:
+          type: integer
+        name:
+          type: string
+        startDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+        status:
+          type: string
+          enum: [active, upcoming, completed, archived]
+        hypeDescription:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+        participantCount:
+          type: integer
+        itemCount:
+          type: integer
+      required:
+        - id
+        - advisorId
+        - name
+        - startDate
+        - endDate
+        - status
+        - createdAt
+        - participantCount
+        - itemCount
+
+    TripDetail:
+      type: object
+      properties:
+        id:
+          type: integer
+        advisorId:
+          type: integer
+        name:
+          type: string
+        startDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+        status:
+          type: string
+          enum: [active, upcoming, completed, archived]
+        hypeDescription:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+        participants:
+          type: array
+          items:
+            $ref: "#/components/schemas/Participant"
+      required:
+        - id
+        - advisorId
+        - name
+        - startDate
+        - endDate
+        - status
+        - createdAt
+        - participants
+
+    CreateTripBody:
+      type: object
+      properties:
+        name:
+          type: string
+        startDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+        status:
+          type: string
+          enum: [active, upcoming, completed, archived]
+          default: upcoming
+        hypeDescription:
+          type: string
+      required:
+        - name
+        - startDate
+        - endDate
+
+    UpdateTripBody:
+      type: object
+      properties:
+        name:
+          type: string
+        startDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+        status:
+          type: string
+          enum: [active, upcoming, completed, archived]
+        hypeDescription:
+          type: string
+
+    Participant:
+      type: object
+      properties:
+        id:
+          type: integer
+        tripId:
+          type: integer
+        userId:
+          type: integer
+        email:
+          type: string
+        role:
+          type: string
+          enum: [Admin, Advisor, Participant]
+        joinedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - tripId
+        - userId
+        - email
+        - role
+        - joinedAt
+
+    InviteParticipantBody:
+      type: object
+      properties:
+        email:
+          type: string
+      required:
+        - email
+
+    ItineraryEvent:
+      type: object
+      properties:
+        id:
+          type: integer
+        tripId:
+          type: integer
+        locationId:
+          type: ["integer", "null"]
+        title:
+          type: string
+        startTime:
+          type: string
+          format: date-time
+        endTime:
+          type: ["string", "null"]
+          format: date-time
+        eventType:
+          type: string
+        isBackup:
+          type: boolean
+        details:
+          type: object
+          description: "Typed JSONB bucket: flight={flight_number,confirmation,gate}, lodging={confirmation,wifi_password,check_out_rules}, hike={difficulty,equipment_needed[]}"
+        location:
+          allOf:
+            - $ref: "#/components/schemas/Location"
+          nullable: true
+        resources:
+          type: array
+          items:
+            $ref: "#/components/schemas/EventResource"
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - tripId
+        - title
+        - startTime
+        - eventType
+        - isBackup
+        - details
+        - createdAt
+
+    CreateItineraryEventBody:
+      type: object
+      properties:
+        title:
+          type: string
+        eventType:
+          type: string
+        startTime:
+          type: string
+          format: date-time
+        endTime:
+          type: ["string", "null"]
+          format: date-time
+        isBackup:
+          type: boolean
+          default: false
+        details:
+          type: object
+        locationId:
+          type: ["integer", "null"]
+        locationName:
+          type: string
+        locationAddress:
+          type: string
+        locationGoogleMapsUrl:
+          type: string
+        locationNotes:
+          type: string
+      required:
+        - title
+        - eventType
+        - startTime
+
+    UpdateItineraryEventBody:
+      type: object
+      properties:
+        title:
+          type: string
+        eventType:
+          type: string
+        startTime:
+          type: string
+          format: date-time
+        endTime:
+          type: ["string", "null"]
+          format: date-time
+        isBackup:
+          type: boolean
+        details:
+          type: object
+        locationId:
+          type: ["integer", "null"]
+        locationName:
+          type: string
+        locationAddress:
+          type: string
+        locationGoogleMapsUrl:
+          type: string
+        locationNotes:
+          type: string
+
+    TravelGroup:
+      type: object
+      properties:
+        id:
+          type: integer
+        tripId:
+          type: integer
+        name:
+          type: string
+      required:
+        - id
+        - tripId
+        - name
+
+    CreateTravelGroupBody:
+      type: object
+      properties:
+        name:
+          type: string
+      required:
+        - name
+
+    EventResource:
+      type: object
+      properties:
+        id:
+          type: integer
+        eventId:
+          type: integer
+        label:
+          type: string
+        url:
+          type: string
+      required:
+        - id
+        - eventId
+        - label
+        - url
+
+    CreateEventResourceBody:
+      type: object
+      properties:
+        label:
+          type: string
+        url:
+          type: string
+      required:
+        - label
+        - url
+
+    StagingItem:
+      type: object
+      properties:
+        id:
+          type: integer
+        tripId:
+          type: integer
+        rawRow:
+          type: string
+        proposedType:
+          type: ["string", "null"]
+        proposedStartTime:
+          type: ["string", "null"]
+          format: date-time
+        proposedEndTime:
+          type: ["string", "null"]
+          format: date-time
+        proposedLocation:
+          type: ["string", "null"]
+        status:
+          type: string
+          enum: [Pending, Confirmed, Discarded]
+        validationErrors:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - tripId
+        - rawRow
+        - status
+        - createdAt
+
+    UploadCsvBody:
+      type: object
+      properties:
+        rawContent:
+          type: string
+      required:
+        - rawContent
+
+    ConfirmStagingBody:
+      type: object
+      properties:
+        title:
+          type: string
+        eventType:
+          type: string
+        startTime:
+          type: string
+          format: date-time
+        endTime:
+          type: ["string", "null"]
+          format: date-time
+        locationName:
+          type: string
+        details:
+          type: object
+      required:
+        - title
+        - eventType
+        - startTime
+        - locationName
+
+    TripAsset:
+      type: object
+      properties:
+        id:
+          type: integer
+        tripId:
+          type: integer
+        locationId:
+          type: ["integer", "null"]
+        category:
+          type: string
+          enum: [lodging, transportation_local]
+        title:
+          type: string
+        details:
+          type: object
+          description: "JSONB bucket: lodging={confirmation,wifi_password,check_out_rules}, transportation_local={vehicle_type,pickup_notes,driver_contact}"
+        location:
+          allOf:
+            - $ref: "#/components/schemas/Location"
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - tripId
+        - category
+        - title
+        - details
+        - createdAt
+
+    CreateTripAssetBody:
+      type: object
+      properties:
+        category:
+          type: string
+          enum: [lodging, transportation_local]
+        title:
+          type: string
+        details:
+          type: object
+        locationId:
+          type: ["integer", "null"]
+        locationName:
+          type: string
+        locationAddress:
+          type: string
+        locationGoogleMapsUrl:
+          type: string
+        locationNotes:
+          type: string
+      required:
+        - category
+        - title
+
+    UpdateTripAssetBody:
+      type: object
+      properties:
+        category:
+          type: string
+          enum: [lodging, transportation_local]
+        title:
+          type: string
+        details:
+          type: object
+        locationId:
+          type: ["integer", "null"]
+        locationName:
+          type: string
+        locationAddress:
+          type: string
+        locationGoogleMapsUrl:
+          type: string
+        locationNotes:
+          type: string
+
+    Opportunity:
+      type: object
+      properties:
+        id:
+          type: integer
+        tripId:
+          type: integer
+        locationId:
+          type: ["integer", "null"]
+        title:
+          type: string
+        details:
+          type: object
+          description: "JSONB bucket: {description,estimated_cost,booking_url,notes}"
+        location:
+          allOf:
+            - $ref: "#/components/schemas/Location"
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - tripId
+        - title
+        - details
+        - createdAt
+
+    CreateOpportunityBody:
+      type: object
+      properties:
+        title:
+          type: string
+        details:
+          type: object
+        locationId:
+          type: ["integer", "null"]
+        locationName:
+          type: string
+        locationAddress:
+          type: string
+        locationGoogleMapsUrl:
+          type: string
+        locationNotes:
+          type: string
+      required:
+        - title
+
+    UpdateOpportunityBody:
+      type: object
+      properties:
+        title:
+          type: string
+        details:
+          type: object
+        locationId:
+          type: ["integer", "null"]
+        locationName:
+          type: string
+        locationAddress:
+          type: string
+        locationGoogleMapsUrl:
+          type: string
+        locationNotes:
+          type: string
+
+    TripNote:
+      type: object
+      properties:
+        id:
+          type: integer
+        tripId:
+          type: integer
+        locationId:
+          type: ["integer", "null"]
+        groupId:
+          type: ["integer", "null"]
+        title:
+          type: ["string", "null"]
+        content:
+          type: string
+        isTask:
+          type: boolean
+        dueAt:
+          type: ["string", "null"]
+          format: date-time
+        details:
+          type: object
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - tripId
+        - content
+        - isTask
+        - details
+        - createdAt
+        - updatedAt
+
+    CreateTripNoteBody:
+      type: object
+      properties:
+        title:
+          type: string
+        content:
+          type: string
+        isTask:
+          type: boolean
+        dueAt:
+          type: ["string", "null"]
+          format: date-time
+        details:
+          type: object
+        locationId:
+          type: ["integer", "null"]
+        groupId:
+          type: ["integer", "null"]
+      required:
+        - content
+
+    UpdateTripNoteBody:
+      type: object
+      properties:
+        title:
+          type: ["string", "null"]
+        content:
+          type: string
+        isTask:
+          type: boolean
+        dueAt:
+          type: ["string", "null"]
+          format: date-time
+        details:
+          type: object
+        locationId:
+          type: ["integer", "null"]
+        groupId:
+          type: ["integer", "null"]
+
+    DashboardSummary:
+      type: object
+      properties:
+        totalTrips:
+          type: integer
+        activeTrips:
+          type: integer
+        upcomingTrips:
+          type: integer
+        totalParticipants:
+          type: integer
+        pendingStagingItems:
+          type: integer
+        tripsThisMonth:
+          type: integer
+      required:
+        - totalTrips
+        - activeTrips
+        - upcomingTrips
+        - totalParticipants
+        - pendingStagingItems
+        - tripsThisMonth

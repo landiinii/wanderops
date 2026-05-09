@@ -1,0 +1,213 @@
+{
+  "trip": {
+    "name": "Escalante Adventure",
+    "startDate": "2023-10-13",
+    "endDate": "2023-10-15",
+    "hypeDescription": "A weekend filled with hiking, exploration, and bonding."
+  },
+  "locations": [
+    {
+      "name": "Campground",
+      "notes": "Meeting point for the group."
+    }
+  ],
+  "travel_groups": [
+    {
+      "group_name": "Provo Group"
+    },
+    {
+      "group_name": "SLC Group"
+    }
+  ],
+  "events": [
+    {
+      "title": "Depart Provo",
+      "start_time": "2023-10-13T16:30:00Z",
+      "event_type": "travel",
+      "is_backup": false,
+      "details": {}
+    },
+    {
+      "title": "Load gear @ treehouse",
+      "start_time": "2023-10-13T17:00:00Z",
+      "event_type": "activity",
+      "is_backup": false,
+      "details": {}
+    },
+    {
+      "title": "Meet at FrontRunner Station",
+      "start_time": "2023-10-13T17:30:00Z",
+      "event_type": "activity",
+      "is_backup": false,
+      "details": {}
+    },
+    {
+      "title": "Hike 100 Hands Trail",
+      "start_time": "2023-10-13T18:00:00Z",
+      "event_type": "hike",
+      "is_backup": false,
+      "details": {
+        "type": "hike",
+        "difficulty": "moderate",
+        "equipment_needed": []
+      }
+    },
+    {
+      "title": "Arrive at Campgrounds",
+      "start_time": "2023-10-13T22:00:00Z",
+      "event_type": "lodging",
+      "is_backup": false,
+      "details": {
+        "type": "lodging",
+        "confirmation": "N/A"
+      }
+    },
+    {
+      "title": "Unload and set-up campsites",
+      "start_time": "2023-10-13T22:15:00Z",
+      "event_type": "activity",
+      "is_backup": false,
+      "details": {}
+    },
+    {
+      "title": "Rise & Shine",
+      "start_time": "2023-10-14T07:30:00Z",
+      "event_type": "activity",
+      "is_backup": false,
+      "details": {}
+    },
+    {
+      "title": "Breakfast",
+      "start_time": "2023-10-14T08:15:00Z",
+      "event_type": "meal",
+      "is_backup": false,
+      "details": {}
+    },
+    {
+      "title": "Head to visitor center for service work",
+      "start_time": "2023-10-14T10:00:00Z",
+      "event_type": "activity",
+      "is_backup": false,
+      "details": {}
+    },
+    {
+      "title": "Service work at Petrified Forest and Rainbow Loop",
+      "start_time": "2023-10-14T11:00:00Z",
+      "event_type": "activity",
+      "is_backup": true,
+      "details": {}
+    },
+    {
+      "title": "Lunch at Campsites",
+      "start_time": "2023-10-14T12:00:00Z",
+      "event_type": "meal",
+      "is_backup": false,
+      "details": {}
+    },
+    {
+      "title": "Hit the road for the afternoon!",
+      "start_time": "2023-10-14T13:00:00Z",
+      "event_type": "travel",
+      "is_backup": false,
+      "details": {}
+    },
+    {
+      "title": "Explore Peekaboo and Spooky Slot Canyons",
+      "start_time": "2023-10-14T00:00:00Z",
+      "event_type": "activity",
+      "is_backup": false,
+      "details": {}
+    },
+    {
+      "title": "Devil's Garden (optional stop)",
+      "start_time": "2023-10-14T00:00:00Z",
+      "event_type": "activity",
+      "is_backup": true,
+      "details": {}
+    },
+    {
+      "title": "Reconvene and head back to campsites",
+      "start_time": "2023-10-14T17:30:00Z",
+      "event_type": "travel",
+      "is_backup": false,
+      "details": {}
+    },
+    {
+      "title": "Dinner",
+      "start_time": "2023-10-14T18:30:00Z",
+      "event_type": "meal",
+      "is_backup": false,
+      "details": {}
+    },
+    {
+      "title": "Settle in for the night/party!",
+      "start_time": "2023-10-14T20:00:00Z",
+      "event_type": "activity",
+      "is_backup": false,
+      "details": {}
+    },
+    {
+      "title": "Wake Up",
+      "start_time": "2023-10-15T07:00:00Z",
+      "event_type": "activity",
+      "is_backup": false,
+      "details": {}
+    },
+    {
+      "title": "Breakfast",
+      "start_time": "2023-10-15T08:30:00Z",
+      "event_type": "meal",
+      "is_backup": false,
+      "details": {}
+    },
+    {
+      "title": "Break camp and load up",
+      "start_time": "2023-10-15T09:15:00Z",
+      "event_type": "activity",
+      "is_backup": false,
+      "details": {}
+    },
+    {
+      "title": "Hit the road to Trailhead",
+      "start_time": "2023-10-15T10:00:00Z",
+      "event_type": "travel",
+      "is_backup": false,
+      "details": {}
+    },
+    {
+      "title": "Lower Calf Creek Falls",
+      "start_time": "2023-10-15T00:00:00Z",
+      "event_type": "activity",
+      "is_backup": false,
+      "details": {}
+    },
+    {
+      "title": "Reconvene for Lunch in Calf Creek area",
+      "start_time": "2023-10-15T13:30:00Z",
+      "event_type": "meal",
+      "is_backup": false,
+      "details": {}
+    },
+    {
+      "title": "Depart for Provo",
+      "start_time": "2023-10-15T14:30:00Z",
+      "event_type": "travel",
+      "is_backup": false,
+      "details": {}
+    },
+    {
+      "title": "Arrive in Provo",
+      "start_time": "2023-10-15T18:30:00Z",
+      "event_type": "travel",
+      "is_backup": false,
+      "details": {}
+    },
+    {
+      "title": "Say Goodbye",
+      "start_time": "2023-10-15T00:00:00Z",
+      "event_type": "activity",
+      "is_backup": false,
+      "details": {}
+    }
+  ]
+}

@@ -1,0 +1,65 @@
+-- 1. Locations: The geographic source of truth.
+CREATE TABLE locations (
+    location_id SERIAL PRIMARY KEY,
+    name VARCHAR(255) NOT NULL,
+    address TEXT,
+    latitude DECIMAL(9,6), -- Exact GPS for off-grid spots
+    longitude DECIMAL(9,6),
+    google_maps_url TEXT,
+    notes TEXT -- General logistics (e.g., "Park in the rear")
+);
+
+-- 2. Trips: High-level container.
+CREATE TABLE trips (
+    trip_id SERIAL PRIMARY KEY,
+    title VARCHAR(255) NOT NULL,
+    start_date DATE NOT NULL,
+    end_date DATE NOT NULL,
+    hype_description TEXT, -- For marketing/AI-generated hype
+    sunrise_time TIME,
+    sunset_time TIME
+);
+
+-- 3. Travel Groups: To handle multi-cohort logistics (Provo, Rexburg, etc.)
+CREATE TABLE travel_groups (
+    group_id SERIAL PRIMARY KEY,
+    trip_id INTEGER NOT NULL REFERENCES trips(trip_id) ON DELETE CASCADE,
+    group_name VARCHAR(100) NOT NULL
+);
+
+-- 4. Itinerary Events: The heart of the engine.
+CREATE TABLE itinerary_events (
+    event_id SERIAL PRIMARY KEY,
+    trip_id INTEGER NOT NULL REFERENCES trips(trip_id) ON DELETE CASCADE,
+    location_id INTEGER REFERENCES locations(location_id) ON DELETE SET NULL,
+    title VARCHAR(255) NOT NULL,
+    start_time TIMESTAMPTZ NOT NULL, -- Use TIMESTAMPTZ for global safety
+    end_time TIMESTAMPTZ,
+    event_type VARCHAR(50) NOT NULL, -- 'flight', 'lodging', 'hike', etc.
+    is_backup BOOLEAN DEFAULT FALSE, -- Toggles visibility for optional plans
+    
+    -- FLAT JSONB: Single-layer bucket for type-specific details.
+    -- Maps to a TypeScript Interface in your backend.
+    details JSONB NOT NULL DEFAULT '{}'
+);
+
+-- 5. Event Group Assignments: Linking events to specific cohorts.
+CREATE TABLE event_group_assignments (
+    event_id INTEGER NOT NULL REFERENCES itinerary_events(event_id) ON DELETE CASCADE,
+    group_id INTEGER NOT NULL REFERENCES travel_groups(group_id) ON DELETE CASCADE,
+    PRIMARY KEY (event_id, group_id)
+);
+
+-- 6. Event Resources: Supplementary links (AllTrails, YouTube, Trail Maps).
+CREATE TABLE event_resources (
+    resource_id SERIAL PRIMARY KEY,
+    event_id INTEGER NOT NULL REFERENCES itinerary_events(event_id) ON DELETE CASCADE,
+    label VARCHAR(100) NOT NULL,
+    url TEXT NOT NULL
+);
+
+-- 7. Performance Optimization
+CREATE INDEX idx_itinerary_trip_id ON itinerary_events(trip_id);
+CREATE INDEX idx_itinerary_start_time ON itinerary_events(start_time);
+-- GIN index allows high-performance lookups of keys inside the JSONB bucket
+CREATE INDEX idx_itinerary_details ON itinerary_events USING GIN (details);
