@@ -21,7 +21,7 @@ export const HealthCheckResponse = zod.object({
  */
 export const GetMeResponse = zod.object({
   "id": zod.number(),
-  "clerkId": zod.string(),
+  "supabaseUserId": zod.string().uuid().nullable().optional(),
   "email": zod.string(),
   "role": zod.enum(['Admin', 'Advisor', 'Participant']),
   "createdAt": zod.coerce.date()
@@ -37,7 +37,7 @@ export const UpdateMeBody = zod.object({
 
 export const UpdateMeResponse = zod.object({
   "id": zod.number(),
-  "clerkId": zod.string(),
+  "supabaseUserId": zod.string().uuid().nullable().optional(),
   "email": zod.string(),
   "role": zod.enum(['Admin', 'Advisor', 'Participant']),
   "createdAt": zod.coerce.date()

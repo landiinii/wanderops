@@ -3,6 +3,7 @@ import type { Response } from "express";
 import { z } from "zod";
 import { and, eq } from "drizzle-orm";
 import { requireAuth } from "../middlewares/requireAuth";
+import { requireTripAccess } from "../middlewares/requireTripAccess";
 import { db, stagingBufferTable, activityLogTable, tripsTable, participantsTable } from "@workspace/db";
 import { parseMastraRecordStream } from "../lib/mastraWorkflowStream";
 import { tryAutoCommitIngestEvent } from "../lib/ingestAutoCommitEvent";
@@ -236,7 +237,7 @@ async function persistStagingIngest(
         );
   const parts: string[] = [];
   if (options?.tripMetaUpdated) {
-    parts.push("Expedition name/dates updated from file");
+    parts.push("Trip name/dates updated from file");
   }
   if (autoCommittedEventCount > 0) {
     parts.push(`${autoCommittedEventCount} event(s) auto-committed`);
@@ -277,7 +278,7 @@ async function completeWorkflowIngest(
     await db.insert(activityLogTable).values({
       type: "csv_uploaded",
       tripId,
-      description: `Expedition name/dates updated from intake on "${tripLabel}"`,
+      description: `Trip name/dates updated from intake on "${tripLabel}"`,
     });
     return { reviewQueueCount: 0, autoCommittedEventCount: 0, tripMetaUpdated: true };
   }
@@ -310,7 +311,7 @@ async function userCanAccessTripForConciergeChat(
       .select()
       .from(participantsTable)
       .where(and(eq(participantsTable.tripId, tripId), eq(participantsTable.userId, userId)));
-    if (!row) return { ok: false, error: "You are not a guest on this expedition" };
+    if (!row) return { ok: false, error: "You are not a guest on this trip" };
     return { ok: true };
   }
   return { ok: false, error: "Concierge chat is not available for this role" };
@@ -478,7 +479,7 @@ Message:\n${message}`;
   }
 });
 
-router.post("/trips/:tripId/staging/ai-ingest", requireAuth, async (req, res): Promise<void> => {
+router.post("/trips/:tripId/staging/ai-ingest", requireAuth, requireTripAccess, async (req, res): Promise<void> => {
   const raw = Array.isArray(req.params.tripId) ? req.params.tripId[0] : req.params.tripId;
   const tripId = Number.parseInt(raw, 10);
 
@@ -524,7 +525,7 @@ router.post("/trips/:tripId/staging/ai-ingest", requireAuth, async (req, res): P
 /**
  * Same ingest as ai-ingest, but proxies Mastra workflow stream to the client as SSE, then persists rows.
  */
-router.post("/trips/:tripId/staging/ai-ingest-stream", requireAuth, async (req, res): Promise<void> => {
+router.post("/trips/:tripId/staging/ai-ingest-stream", requireAuth, requireTripAccess, async (req, res): Promise<void> => {
   const raw = Array.isArray(req.params.tripId) ? req.params.tripId[0] : req.params.tripId;
   const tripId = Number.parseInt(raw, 10);
 

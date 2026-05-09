@@ -37,7 +37,7 @@ export async function assertConciergeTripAccess(
       .from(participantsTable)
       .where(and(eq(participantsTable.tripId, tripId), eq(participantsTable.userId, actorUserId)));
     if (!row) {
-      return { ok: false, error: 'You are not a guest on this expedition.' };
+      return { ok: false, error: 'You are not a guest on this trip.' };
     }
     return { ok: true };
   }
@@ -47,7 +47,7 @@ export async function assertConciergeTripAccess(
 export const getTripSummaryConciergeTool = createTool({
   id: 'get-trip-summary-concierge',
   description:
-    'Read high-level details for the current expedition (name, dates, status, welcome blurb). Use CONCIERGE_TRIP_CONTEXT for ids — never guess tripId.',
+    'Read high-level details for the current trip (name, dates, status, welcome blurb). Use CONCIERGE_TRIP_CONTEXT for ids — never guess tripId.',
   inputSchema: conciergeContextSchema,
   outputSchema: z.object({
     success: z.boolean(),

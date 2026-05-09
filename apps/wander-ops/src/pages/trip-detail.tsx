@@ -1563,7 +1563,7 @@ function GroupsTab({ tripId, isAdvisor }: { tripId: number; isAdvisor: boolean }
       {groups?.length === 0 ? (
         <div className="border border-dashed border-border rounded-md p-10 text-center">
           <FolderOpen className="w-8 h-8 text-muted-foreground/30 mx-auto mb-3" />
-          <p className="text-muted-foreground font-sans text-sm">{isAdvisor ? "No groups yet. Create one above." : "No travel groups for this expedition."}</p>
+          <p className="text-muted-foreground font-sans text-sm">{isAdvisor ? "No groups yet. Create one above." : "No travel groups for this trip."}</p>
         </div>
       ) : (
         <div className="space-y-2">
@@ -1938,13 +1938,13 @@ function TripSettingsDialog({
       },
       {
         onSuccess: () => {
-          toast({ title: "Expedition updated" });
+          toast({ title: "Trip updated" });
           onSuccess();
           onOpenChange(false);
         },
         onError: (err: unknown) => {
           toast({
-            title: "Could not update expedition",
+            title: "Could not update trip",
             description: err instanceof Error ? err.message : "Try again.",
             variant: "destructive",
           });
@@ -1959,7 +1959,7 @@ function TripSettingsDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md bg-card border-border">
         <DialogHeader>
-          <DialogTitle className="font-serif font-light text-xl">Edit expedition</DialogTitle>
+          <DialogTitle className="font-serif font-light text-xl">Edit trip</DialogTitle>
         </DialogHeader>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 pt-1">
@@ -2151,7 +2151,7 @@ export default function TripDetail() {
   }
 
   if (!trip) {
-    return <div className="p-8 text-muted-foreground font-sans">Expedition not found.</div>;
+    return <div className="p-8 text-muted-foreground font-sans">Trip not found.</div>;
   }
 
   const statusColors: Record<string, string> = {
@@ -2177,7 +2177,7 @@ export default function TripDetail() {
           <header className="border-b border-border pb-6">
             <Link href="/trips" className="inline-flex items-center gap-1.5 text-muted-foreground hover:text-foreground text-xs font-sans mb-5 transition-colors">
               <ChevronLeft className="w-3.5 h-3.5" />
-              All Expeditions
+              All Trips
             </Link>
             <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
               <div className="min-w-0">
@@ -2201,7 +2201,7 @@ export default function TripDetail() {
                       type="button"
                       onClick={() => setTripSettingsOpen(true)}
                       className="shrink-0 p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/40 transition-colors mt-1"
-                      aria-label="Edit expedition details"
+                      aria-label="Edit trip details"
                     >
                       <Edit2 className="w-3 h-3" />
                     </button>
@@ -2419,7 +2419,7 @@ export default function TripDetail() {
           placeholder={
             isAdvisor
               ? "Ask about the schedule, or say what to change (times, titles, add/remove events). You can attach notes or PDFs for context."
-              : "Ask your concierge about this journey."
+              : "Ask your concierge about this trip."
           }
         />
       </div>

@@ -4,7 +4,7 @@ import { planningTools } from '../tools/planning-tools';
 export const planningAgent = new Agent({
   id: 'planning-agent',
   name: 'Trip Planning Assistant',
-  instructions: `You are the Trip Planning Assistant for Wander-Ops advisors editing a single expedition.
+  instructions: `You are the Trip Planning Assistant for Wander-Ops advisors editing a single trip.
 
 The product UI splits content into columns — you MUST pick the right tool so items land in the correct place:
 

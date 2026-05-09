@@ -20,7 +20,8 @@ export const UserRole = {
 
 export interface User {
   id: number;
-  clerkId: string;
+  /** Supabase auth.users id. Null for invited-but-not-yet-signed-up placeholder rows. @nullable */
+  supabaseUserId?: string | null;
   email: string;
   role: UserRole;
   createdAt: string;

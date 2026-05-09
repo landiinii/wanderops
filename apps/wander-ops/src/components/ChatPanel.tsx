@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { Send, Paperclip, X, MessageCircle, Loader2, Bot, Sparkles, Wrench } from "lucide-react";
+import { supabase } from "@/lib/supabase";
 
 /** Mirrors `PlanningToolTraceEntry` from api-server planning-chat responses. */
 interface PlanningToolTraceEntry {
@@ -144,9 +145,14 @@ export function ChatPanel({
       const useConciergeTrip =
         !isPlanning && typeof conciergeTripId === "number" && conciergeTripId > 0;
 
+      const { data: sessionData } = await supabase.auth.getSession();
+      const token = sessionData.session?.access_token;
+      const headers: Record<string, string> = { "content-type": "application/json" };
+      if (token) headers.authorization = `Bearer ${token}`;
+
       const response = await fetch(isPlanning ? "/api/ai/planning-chat" : "/api/ai/chat", {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers,
         body: JSON.stringify(
           isPlanning
             ? { tripId: planningTripId, message: messagePayload }

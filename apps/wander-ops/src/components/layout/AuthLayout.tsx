@@ -1,11 +1,13 @@
 import { Link, useLocation } from "wouter";
-import { LayoutDashboard, Map, Compass, UserCircle, Eye, EyeOff } from "lucide-react";
+import { LayoutDashboard, Map, Compass, UserCircle, Eye, EyeOff, LogOut } from "lucide-react";
 import { ViewModeProvider, useViewMode } from "@/contexts/ViewModeContext";
+import { useAuth } from "@/contexts/useAuth";
 import logomark from "@assets/transparent_logo.png";
 
 function SidebarContent() {
   const [location] = useLocation();
   const { viewMode, setViewMode, canSwitchMode } = useViewMode();
+  const { user, signOut } = useAuth();
 
   const links = [
     { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
@@ -56,7 +58,7 @@ function SidebarContent() {
         })}
       </div>
 
-      {/* Role switcher */}
+      {/* Role switcher (only for non-Participants) */}
       {canSwitchMode && (
         <div className="px-3 pb-2 pt-1 border-t border-border/50">
           <div className="text-[9px] text-muted-foreground/50 mb-2 px-2 font-mono uppercase tracking-[0.2em]">
@@ -94,13 +96,24 @@ function SidebarContent() {
         </div>
       )}
 
-      {/* Dev user stub */}
+      {/* Account */}
       <div className="p-3 border-t border-border space-y-1">
-        <div className="px-3 py-2 mb-1">
-          <div className="text-[10px] text-muted-foreground font-sans truncate">dev@wanderops.local</div>
-          <div className="text-[9px] font-mono text-primary/70 uppercase tracking-widest mt-0.5">
-            Admin
+        <div className="px-3 py-2 mb-1 flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <div className="text-[10px] text-muted-foreground font-sans truncate">
+              {user?.email ?? "—"}
+            </div>
+            <div className="text-[9px] font-mono text-primary/70 uppercase tracking-widest mt-0.5">
+              {user?.role ?? "loading"}
+            </div>
           </div>
+          <button
+            onClick={() => signOut()}
+            title="Sign out"
+            className="text-muted-foreground hover:text-foreground transition-colors p-1 rounded hover:bg-muted/50 shrink-0"
+          >
+            <LogOut className="w-3.5 h-3.5" />
+          </button>
         </div>
       </div>
     </div>
@@ -108,8 +121,9 @@ function SidebarContent() {
 }
 
 export function AuthLayout({ children }: { children: React.ReactNode }) {
+  const { role } = useAuth();
   return (
-    <ViewModeProvider userRole="Admin">
+    <ViewModeProvider userRole={role ?? undefined}>
       <div className="min-h-screen flex w-full bg-background text-foreground selection:bg-primary/20 selection:text-primary">
         <SidebarContent />
         <div className="flex-1 min-w-0 overflow-auto">

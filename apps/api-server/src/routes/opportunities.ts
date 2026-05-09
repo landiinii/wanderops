@@ -2,6 +2,7 @@ import { Router, type IRouter } from "express";
 import { eq, and } from "drizzle-orm";
 import { db, opportunitiesTable, locationsTable } from "@workspace/db";
 import { requireAuth } from "../middlewares/requireAuth";
+import { requireTripAccess } from "../middlewares/requireTripAccess";
 import { CreateOpportunityBody, UpdateOpportunityBody } from "@workspace/api-zod";
 
 const router: IRouter = Router();
@@ -47,7 +48,7 @@ async function formatOpportunity(opp: typeof opportunitiesTable.$inferSelect) {
 }
 
 // List opportunities
-router.get("/trips/:tripId/opportunities", requireAuth, async (req, res): Promise<void> => {
+router.get("/trips/:tripId/opportunities", requireAuth, requireTripAccess, async (req, res): Promise<void> => {
   const tripId = parseInt(req.params.tripId as string, 10);
 
   const opps = await db
@@ -61,7 +62,7 @@ router.get("/trips/:tripId/opportunities", requireAuth, async (req, res): Promis
 });
 
 // Create opportunity
-router.post("/trips/:tripId/opportunities", requireAuth, async (req, res): Promise<void> => {
+router.post("/trips/:tripId/opportunities", requireAuth, requireTripAccess, async (req, res): Promise<void> => {
   const tripId = parseInt(req.params.tripId as string, 10);
 
   if (req.dbUserRole === "Participant") {
@@ -91,7 +92,7 @@ router.post("/trips/:tripId/opportunities", requireAuth, async (req, res): Promi
 });
 
 // Update opportunity
-router.patch("/trips/:tripId/opportunities/:oppId", requireAuth, async (req, res): Promise<void> => {
+router.patch("/trips/:tripId/opportunities/:oppId", requireAuth, requireTripAccess, async (req, res): Promise<void> => {
   const tripId = parseInt(req.params.tripId as string, 10);
   const oppId = parseInt(req.params.oppId as string, 10);
 
@@ -131,7 +132,7 @@ router.patch("/trips/:tripId/opportunities/:oppId", requireAuth, async (req, res
 });
 
 // Delete opportunity
-router.delete("/trips/:tripId/opportunities/:oppId", requireAuth, async (req, res): Promise<void> => {
+router.delete("/trips/:tripId/opportunities/:oppId", requireAuth, requireTripAccess, async (req, res): Promise<void> => {
   const tripId = parseInt(req.params.tripId as string, 10);
   const oppId = parseInt(req.params.oppId as string, 10);
 

@@ -7,6 +7,7 @@ import {
   locationsTable,
 } from "@workspace/db";
 import { requireAuth } from "../middlewares/requireAuth";
+import { requireTripAccess } from "../middlewares/requireTripAccess";
 import {
   CreateItineraryEventBody,
   UpdateItineraryEventBody,
@@ -70,7 +71,7 @@ async function resolveLocation(data: {
 }
 
 // List events
-router.get("/trips/:tripId/events", requireAuth, async (req, res): Promise<void> => {
+router.get("/trips/:tripId/events", requireAuth, requireTripAccess, async (req, res): Promise<void> => {
   const raw = Array.isArray(req.params.tripId) ? req.params.tripId[0] : req.params.tripId;
   const tripId = parseInt(raw, 10);
 
@@ -85,7 +86,7 @@ router.get("/trips/:tripId/events", requireAuth, async (req, res): Promise<void>
 });
 
 // Create event
-router.post("/trips/:tripId/events", requireAuth, async (req, res): Promise<void> => {
+router.post("/trips/:tripId/events", requireAuth, requireTripAccess, async (req, res): Promise<void> => {
   const raw = Array.isArray(req.params.tripId) ? req.params.tripId[0] : req.params.tripId;
   const tripId = parseInt(raw, 10);
 
@@ -120,7 +121,7 @@ router.post("/trips/:tripId/events", requireAuth, async (req, res): Promise<void
 });
 
 // Update event
-router.patch("/trips/:tripId/events/:eventId", requireAuth, async (req, res): Promise<void> => {
+router.patch("/trips/:tripId/events/:eventId", requireAuth, requireTripAccess, async (req, res): Promise<void> => {
   const rawTrip = Array.isArray(req.params.tripId) ? req.params.tripId[0] : req.params.tripId;
   const rawEvent = Array.isArray(req.params.eventId) ? req.params.eventId[0] : req.params.eventId;
   const tripId = parseInt(rawTrip, 10);
@@ -170,7 +171,7 @@ router.patch("/trips/:tripId/events/:eventId", requireAuth, async (req, res): Pr
 });
 
 // Delete event
-router.delete("/trips/:tripId/events/:eventId", requireAuth, async (req, res): Promise<void> => {
+router.delete("/trips/:tripId/events/:eventId", requireAuth, requireTripAccess, async (req, res): Promise<void> => {
   const rawTrip = Array.isArray(req.params.tripId) ? req.params.tripId[0] : req.params.tripId;
   const rawEvent = Array.isArray(req.params.eventId) ? req.params.eventId[0] : req.params.eventId;
   const tripId = parseInt(rawTrip, 10);
@@ -195,7 +196,7 @@ router.delete("/trips/:tripId/events/:eventId", requireAuth, async (req, res): P
 });
 
 // List resources
-router.get("/trips/:tripId/events/:eventId/resources", requireAuth, async (req, res): Promise<void> => {
+router.get("/trips/:tripId/events/:eventId/resources", requireAuth, requireTripAccess, async (req, res): Promise<void> => {
   const rawEvent = Array.isArray(req.params.eventId) ? req.params.eventId[0] : req.params.eventId;
   const eventId = parseInt(rawEvent, 10);
   const resources = await db
@@ -206,7 +207,7 @@ router.get("/trips/:tripId/events/:eventId/resources", requireAuth, async (req, 
 });
 
 // Add resource
-router.post("/trips/:tripId/events/:eventId/resources", requireAuth, async (req, res): Promise<void> => {
+router.post("/trips/:tripId/events/:eventId/resources", requireAuth, requireTripAccess, async (req, res): Promise<void> => {
   const rawEvent = Array.isArray(req.params.eventId) ? req.params.eventId[0] : req.params.eventId;
   const eventId = parseInt(rawEvent, 10);
 
@@ -230,7 +231,7 @@ router.post("/trips/:tripId/events/:eventId/resources", requireAuth, async (req,
 });
 
 // Delete resource
-router.delete("/trips/:tripId/events/:eventId/resources/:resourceId", requireAuth, async (req, res): Promise<void> => {
+router.delete("/trips/:tripId/events/:eventId/resources/:resourceId", requireAuth, requireTripAccess, async (req, res): Promise<void> => {
   const rawRes = Array.isArray(req.params.resourceId) ? req.params.resourceId[0] : req.params.resourceId;
   const resourceId = parseInt(rawRes, 10);
 

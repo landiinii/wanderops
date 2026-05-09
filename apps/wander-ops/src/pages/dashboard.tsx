@@ -69,7 +69,7 @@ export default function Dashboard() {
             Good morning.
           </h1>
           <p className="text-muted-foreground text-sm mt-2 font-sans font-light">
-            Here is a summary of your expeditions.
+            Here is a summary of your trips.
           </p>
         </div>
         <Link
@@ -78,7 +78,7 @@ export default function Dashboard() {
           style={{ boxShadow: "var(--shadow-glow-primary-sm)" }}
         >
           <Plus className="w-4 h-4" />
-          New Expedition
+          New Trip
         </Link>
       </header>
 
@@ -89,7 +89,7 @@ export default function Dashboard() {
         </h2>
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <StatCard
-            label="Active Journeys"
+            label="Active Trips"
             value={summary?.activeTrips}
             isLoading={isSummaryLoading}
             icon={TrendingUp}
@@ -119,11 +119,11 @@ export default function Dashboard() {
         </div>
       </section>
 
-      {/* Current & Upcoming Expeditions */}
+      {/* Current & Upcoming Trips */}
       <section>
         <div className="flex items-center justify-between mb-5">
           <h2 className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground/50">
-            Your Expeditions
+            Your Trips
           </h2>
           <Link
             href="/trips"
@@ -146,17 +146,17 @@ export default function Dashboard() {
               <CalendarDays className="w-5 h-5 text-muted-foreground/40" />
             </div>
             <p className="font-serif font-semibold text-lg text-foreground mb-2">
-              No expeditions yet
+              No trips yet
             </p>
             <p className="text-muted-foreground text-sm font-sans mb-5">
-              Your upcoming journeys will appear here.
+              Your upcoming trips will appear here.
             </p>
             <Link
               href="/trips"
               className="inline-flex items-center gap-2 border border-primary/30 text-primary bg-primary/8 hover:bg-primary/12 px-5 py-2 rounded-full text-sm font-sans transition-colors"
             >
               <Plus className="w-3.5 h-3.5" />
-              Plan First Expedition
+              Plan First Trip
             </Link>
           </div>
         ) : (
@@ -213,7 +213,7 @@ export default function Dashboard() {
       <section className="border border-border/60 bg-card/50 rounded-md p-6 grid grid-cols-2 gap-6">
         <div>
           <div className="text-[10px] font-mono uppercase tracking-[0.18em] text-muted-foreground/50 mb-1.5">
-            Total Expeditions
+            Total Trips
           </div>
           <div className="font-serif font-semibold text-2xl text-foreground">
             {isSummaryLoading ? "—" : summary?.totalTrips ?? 0}

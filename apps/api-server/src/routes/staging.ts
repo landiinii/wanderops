@@ -3,6 +3,7 @@ import { eq, and } from "drizzle-orm";
 import { z } from "zod";
 import { db, stagingBufferTable, activityLogTable, tripsTable } from "@workspace/db";
 import { requireAuth } from "../middlewares/requireAuth";
+import { requireTripAccess } from "../middlewares/requireTripAccess";
 import { UploadCsvBody } from "@workspace/api-zod";
 import {
   parseConfirmBody,
@@ -87,7 +88,7 @@ function parseCsvRow(row: string, headers: string[]): {
   };
 }
 
-router.get("/trips/:tripId/staging", requireAuth, async (req, res): Promise<void> => {
+router.get("/trips/:tripId/staging", requireAuth, requireTripAccess, async (req, res): Promise<void> => {
   const raw = Array.isArray(req.params.tripId) ? req.params.tripId[0] : req.params.tripId;
   const tripId = parseInt(raw, 10);
 
@@ -100,7 +101,7 @@ router.get("/trips/:tripId/staging", requireAuth, async (req, res): Promise<void
   res.json(items.map(formatStaging));
 });
 
-router.post("/trips/:tripId/staging", requireAuth, async (req, res): Promise<void> => {
+router.post("/trips/:tripId/staging", requireAuth, requireTripAccess, async (req, res): Promise<void> => {
   const raw = Array.isArray(req.params.tripId) ? req.params.tripId[0] : req.params.tripId;
   const tripId = parseInt(raw, 10);
 
@@ -156,7 +157,7 @@ router.post("/trips/:tripId/staging", requireAuth, async (req, res): Promise<voi
   res.status(201).json(insertedItems.map(formatStaging));
 });
 
-router.post("/trips/:tripId/staging/:stagingId/confirm", requireAuth, async (req, res): Promise<void> => {
+router.post("/trips/:tripId/staging/:stagingId/confirm", requireAuth, requireTripAccess, async (req, res): Promise<void> => {
   const rawTrip = Array.isArray(req.params.tripId) ? req.params.tripId[0] : req.params.tripId;
   const rawStg = Array.isArray(req.params.stagingId) ? req.params.stagingId[0] : req.params.stagingId;
   const tripId = parseInt(rawTrip, 10);
@@ -205,7 +206,7 @@ router.post("/trips/:tripId/staging/:stagingId/confirm", requireAuth, async (req
   }
 });
 
-router.delete("/trips/:tripId/staging/:stagingId", requireAuth, async (req, res): Promise<void> => {
+router.delete("/trips/:tripId/staging/:stagingId", requireAuth, requireTripAccess, async (req, res): Promise<void> => {
   const rawTrip = Array.isArray(req.params.tripId) ? req.params.tripId[0] : req.params.tripId;
   const rawStg = Array.isArray(req.params.stagingId) ? req.params.stagingId[0] : req.params.stagingId;
   const tripId = parseInt(rawTrip, 10);

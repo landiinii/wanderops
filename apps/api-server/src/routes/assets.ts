@@ -2,6 +2,7 @@ import { Router, type IRouter } from "express";
 import { eq, and } from "drizzle-orm";
 import { db, tripAssetsTable, locationsTable } from "@workspace/db";
 import { requireAuth } from "../middlewares/requireAuth";
+import { requireTripAccess } from "../middlewares/requireTripAccess";
 import { CreateTripAssetBody, UpdateTripAssetBody } from "@workspace/api-zod";
 
 const router: IRouter = Router();
@@ -48,7 +49,7 @@ async function formatAsset(asset: typeof tripAssetsTable.$inferSelect) {
 }
 
 // List assets
-router.get("/trips/:tripId/assets", requireAuth, async (req, res): Promise<void> => {
+router.get("/trips/:tripId/assets", requireAuth, requireTripAccess, async (req, res): Promise<void> => {
   const tripId = parseInt(req.params.tripId as string, 10);
   const category = req.query.category as string | undefined;
 
@@ -68,7 +69,7 @@ router.get("/trips/:tripId/assets", requireAuth, async (req, res): Promise<void>
 });
 
 // Create asset
-router.post("/trips/:tripId/assets", requireAuth, async (req, res): Promise<void> => {
+router.post("/trips/:tripId/assets", requireAuth, requireTripAccess, async (req, res): Promise<void> => {
   const tripId = parseInt(req.params.tripId as string, 10);
 
   if (req.dbUserRole === "Participant") {
@@ -99,7 +100,7 @@ router.post("/trips/:tripId/assets", requireAuth, async (req, res): Promise<void
 });
 
 // Update asset
-router.patch("/trips/:tripId/assets/:assetId", requireAuth, async (req, res): Promise<void> => {
+router.patch("/trips/:tripId/assets/:assetId", requireAuth, requireTripAccess, async (req, res): Promise<void> => {
   const tripId = parseInt(req.params.tripId as string, 10);
   const assetId = parseInt(req.params.assetId as string, 10);
 
@@ -140,7 +141,7 @@ router.patch("/trips/:tripId/assets/:assetId", requireAuth, async (req, res): Pr
 });
 
 // Delete asset
-router.delete("/trips/:tripId/assets/:assetId", requireAuth, async (req, res): Promise<void> => {
+router.delete("/trips/:tripId/assets/:assetId", requireAuth, requireTripAccess, async (req, res): Promise<void> => {
   const tripId = parseInt(req.params.tripId as string, 10);
   const assetId = parseInt(req.params.assetId as string, 10);
 

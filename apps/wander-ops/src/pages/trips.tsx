@@ -3,6 +3,7 @@ import { Link, useLocation } from "wouter";
 import { useCreateTrip, useListTrips, type Trip } from "@workspace/api-client-react";
 import { Plane, Search, Plus, Users, MapPin, Loader2, Database } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/contexts/useAuth";
 
 const statusStyles: Record<string, string> = {
   active: "text-primary border-primary/25 bg-primary/10",
@@ -18,6 +19,8 @@ export default function Trips() {
   const createTrip = useCreateTrip();
   const [, setLocation] = useLocation();
   const { toast } = useToast();
+  const { role } = useAuth();
+  const canCreateTrips = role === "Admin" || role === "Advisor";
 
   const tripList = normalizeTrips(trips);
 
@@ -27,7 +30,7 @@ export default function Trips() {
     return true;
   });
 
-  const handleCreateExpedition = () => {
+  const handleCreateTrip = () => {
     const today = new Date().toISOString().slice(0, 10);
     createTrip.mutate(
       {
@@ -59,7 +62,7 @@ export default function Trips() {
         <div>
           <h1 className="font-serif font-semibold text-3xl text-foreground flex items-center gap-3">
             <Database className="w-6 h-6 text-primary" />
-            Expeditions
+            Trips
           </h1>
           <p className="text-muted-foreground text-sm mt-1 font-sans font-light">All active and historical trips</p>
         </div>
@@ -69,22 +72,24 @@ export default function Trips() {
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground/60" />
             <input
               type="text"
-              placeholder="Search expeditions..."
+              placeholder="Search trips..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="w-full bg-input border border-border text-sm pl-9 pr-3 py-2 rounded-md focus:border-primary focus:ring-1 focus:ring-primary/20 outline-none transition-all placeholder:text-muted-foreground/50 font-sans"
             />
           </div>
 
-          <button
-            onClick={handleCreateExpedition}
-            disabled={createTrip.isPending}
-            className="bg-primary text-primary-foreground hover:opacity-90 px-4 py-2 rounded-full text-sm font-semibold flex items-center gap-2 transition-opacity font-sans disabled:opacity-60"
-            style={{ boxShadow: "var(--shadow-glow-primary-sm)" }}
-          >
-            {createTrip.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
-            New Expedition
-          </button>
+          {canCreateTrips && (
+            <button
+              onClick={handleCreateTrip}
+              disabled={createTrip.isPending}
+              className="bg-primary text-primary-foreground hover:opacity-90 px-4 py-2 rounded-full text-sm font-semibold flex items-center gap-2 transition-opacity font-sans disabled:opacity-60"
+              style={{ boxShadow: "var(--shadow-glow-primary-sm)" }}
+            >
+              {createTrip.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
+              New Trip
+            </button>
+          )}
         </div>
       </header>
 
@@ -113,7 +118,7 @@ export default function Trips() {
           </div>
         ) : filteredTrips.length === 0 ? (
           <div className="p-8 flex items-center justify-center h-full text-muted-foreground font-sans text-sm">
-            No expeditions found
+            No trips found
           </div>
         ) : (
           <div className="w-full">

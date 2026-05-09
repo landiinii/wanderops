@@ -35,7 +35,7 @@ export default function Landing() {
               className="bg-primary text-primary-foreground px-5 py-2 rounded-full text-sm font-semibold hover:opacity-90 transition-opacity flex items-center gap-2 font-sans"
               style={{ boxShadow: "var(--shadow-glow-primary-sm)" }}
             >
-              Begin Your Journey <ChevronRight className="w-4 h-4" />
+              Begin Your Trip <ChevronRight className="w-4 h-4" />
             </Link>
           </div>
         </div>
@@ -59,7 +59,7 @@ export default function Landing() {
             </h1>
 
             <p className="font-sans text-lg md:text-xl text-muted-foreground max-w-2xl mx-auto font-light leading-relaxed mb-10">
-              A discreet platform for elite travel advisors. Craft flawless itineraries, coordinate participants, and manage every expedition with quiet authority.
+              A discreet platform for elite travel advisors. Craft flawless itineraries, coordinate participants, and manage every trip with quiet authority.
             </p>
 
             <div className="flex items-center justify-center gap-4 flex-wrap">
@@ -84,7 +84,7 @@ export default function Landing() {
         <section className="border-y border-border bg-card/60 py-10">
           <div className="max-w-7xl mx-auto px-6 text-center">
             <p className="font-mono text-xs text-muted-foreground/60 uppercase tracking-widest mb-8">
-              Trusted by advisors serving 2,400+ private expeditions
+              Trusted by advisors serving 2,400+ private trips
             </p>
             <div className="flex flex-wrap justify-center gap-12 md:gap-20 opacity-25">
               <span className="font-serif font-semibold text-xl tracking-widest">ATLAS</span>
@@ -155,7 +155,7 @@ export default function Landing() {
           <div className="max-w-7xl mx-auto">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-8 text-center">
               {[
-                { value: "2,400+", label: "Expeditions Coordinated", color: "#dca679" },
+                { value: "2,400+", label: "Trips Coordinated", color: "#dca679" },
                 { value: "147", label: "Elite Advisors", color: "#9e88c8" },
                 { value: "98.2%", label: "Brief Accuracy", color: "#56a1af" },
               ].map(({ value, label, color }) => (
@@ -181,7 +181,7 @@ export default function Landing() {
             <div className="grid md:grid-cols-3 gap-12 relative">
               <div className="hidden md:block absolute top-5 left-[16%] right-[16%] h-px bg-border" />
               {[
-                { n: "01", title: "Brief", desc: "Securely log client parameters, preferences, and expedition requirements." },
+                { n: "01", title: "Brief", desc: "Securely log client parameters, preferences, and trip requirements." },
                 { n: "02", title: "Architect", desc: "Platform aligns global assets and constructs an ideal, optimised routing." },
                 { n: "03", title: "Deploy", desc: "Dynamic itineraries delivered with real-time coordination and overwatch.", highlight: true },
               ].map(({ n, title, desc, highlight }) => (

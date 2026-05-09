@@ -2,12 +2,13 @@ import { Router, type IRouter } from "express";
 import { eq, and } from "drizzle-orm";
 import { db, participantsTable, usersTable, activityLogTable, tripsTable } from "@workspace/db";
 import { requireAuth } from "../middlewares/requireAuth";
+import { requireTripAccess } from "../middlewares/requireTripAccess";
 import { InviteParticipantBody } from "@workspace/api-zod";
 
 const router: IRouter = Router();
 
 // List participants
-router.get("/trips/:tripId/participants", requireAuth, async (req, res): Promise<void> => {
+router.get("/trips/:tripId/participants", requireAuth, requireTripAccess, async (req, res): Promise<void> => {
   const raw = Array.isArray(req.params.tripId) ? req.params.tripId[0] : req.params.tripId;
   const tripId = parseInt(raw, 10);
 
@@ -28,12 +29,13 @@ router.get("/trips/:tripId/participants", requireAuth, async (req, res): Promise
 });
 
 // Invite participant
-router.post("/trips/:tripId/participants", requireAuth, async (req, res): Promise<void> => {
+router.post("/trips/:tripId/participants", requireAuth, requireTripAccess, async (req, res): Promise<void> => {
   const raw = Array.isArray(req.params.tripId) ? req.params.tripId[0] : req.params.tripId;
   const tripId = parseInt(raw, 10);
 
-  if (req.dbUserRole === "Participant") {
-    res.status(403).json({ error: "Participants cannot invite others" });
+  // Only the trip's owning advisor (or an admin) can add participants.
+  if (req.dbUserRole !== "Admin" && !req.isTripAdvisor) {
+    res.status(403).json({ error: "Only the trip's advisor (or an admin) can invite participants" });
     return;
   }
 
@@ -48,10 +50,11 @@ router.post("/trips/:tripId/participants", requireAuth, async (req, res): Promis
   // Look up the user by email, or create a placeholder
   let [user] = await db.select().from(usersTable).where(eq(usersTable.email, email));
   if (!user) {
-    // Create a placeholder user (they'll link via Clerk on first login)
+    // Placeholder for invitees who haven't signed up yet.
+    // supabaseUserId stays null until they complete first sign-in (see requireAuth).
     const [created] = await db
       .insert(usersTable)
-      .values({ clerkId: `pending_${Date.now()}`, email, role: "Participant" })
+      .values({ email, role: "Participant" })
       .returning();
     user = created;
   }
@@ -90,14 +93,14 @@ router.post("/trips/:tripId/participants", requireAuth, async (req, res): Promis
 });
 
 // Remove participant
-router.delete("/trips/:tripId/participants/:participantId", requireAuth, async (req, res): Promise<void> => {
+router.delete("/trips/:tripId/participants/:participantId", requireAuth, requireTripAccess, async (req, res): Promise<void> => {
   const rawTrip = Array.isArray(req.params.tripId) ? req.params.tripId[0] : req.params.tripId;
   const rawPart = Array.isArray(req.params.participantId) ? req.params.participantId[0] : req.params.participantId;
   const tripId = parseInt(rawTrip, 10);
   const participantId = parseInt(rawPart, 10);
 
-  if (req.dbUserRole === "Participant") {
-    res.status(403).json({ error: "Participants cannot remove others" });
+  if (req.dbUserRole !== "Admin" && !req.isTripAdvisor) {
+    res.status(403).json({ error: "Only the trip's advisor (or an admin) can remove participants" });
     return;
   }
 

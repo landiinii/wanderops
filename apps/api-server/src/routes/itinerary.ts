@@ -3,6 +3,7 @@ import { eq, and } from "drizzle-orm";
 import { z } from "zod";
 import { db, itineraryItemsTable, activityLogTable, tripsTable } from "@workspace/db";
 import { requireAuth } from "../middlewares/requireAuth";
+import { requireTripAccess } from "../middlewares/requireTripAccess";
 
 const router: IRouter = Router();
 
@@ -44,7 +45,7 @@ const formatItem = (item: typeof itineraryItemsTable.$inferSelect) => ({
 });
 
 // List itinerary items
-router.get("/trips/:tripId/itinerary", requireAuth, async (req, res): Promise<void> => {
+router.get("/trips/:tripId/itinerary", requireAuth, requireTripAccess, async (req, res): Promise<void> => {
   const raw = Array.isArray(req.params.tripId) ? req.params.tripId[0] : req.params.tripId;
   const tripId = parseInt(raw, 10);
 
@@ -65,7 +66,7 @@ router.get("/trips/:tripId/itinerary", requireAuth, async (req, res): Promise<vo
 });
 
 // Create itinerary item
-router.post("/trips/:tripId/itinerary", requireAuth, async (req, res): Promise<void> => {
+router.post("/trips/:tripId/itinerary", requireAuth, requireTripAccess, async (req, res): Promise<void> => {
   const raw = Array.isArray(req.params.tripId) ? req.params.tripId[0] : req.params.tripId;
   const tripId = parseInt(raw, 10);
 
@@ -104,7 +105,7 @@ router.post("/trips/:tripId/itinerary", requireAuth, async (req, res): Promise<v
 });
 
 // Update itinerary item
-router.patch("/trips/:tripId/itinerary/:itemId", requireAuth, async (req, res): Promise<void> => {
+router.patch("/trips/:tripId/itinerary/:itemId", requireAuth, requireTripAccess, async (req, res): Promise<void> => {
   const rawTrip = Array.isArray(req.params.tripId) ? req.params.tripId[0] : req.params.tripId;
   const rawItem = Array.isArray(req.params.itemId) ? req.params.itemId[0] : req.params.itemId;
   const tripId = parseInt(rawTrip, 10);
@@ -145,7 +146,7 @@ router.patch("/trips/:tripId/itinerary/:itemId", requireAuth, async (req, res): 
 });
 
 // Delete itinerary item
-router.delete("/trips/:tripId/itinerary/:itemId", requireAuth, async (req, res): Promise<void> => {
+router.delete("/trips/:tripId/itinerary/:itemId", requireAuth, requireTripAccess, async (req, res): Promise<void> => {
   const rawTrip = Array.isArray(req.params.tripId) ? req.params.tripId[0] : req.params.tripId;
   const rawItem = Array.isArray(req.params.itemId) ? req.params.itemId[0] : req.params.itemId;
   const tripId = parseInt(rawTrip, 10);
@@ -164,7 +165,7 @@ router.delete("/trips/:tripId/itinerary/:itemId", requireAuth, async (req, res):
 });
 
 // Append note
-router.post("/trips/:tripId/itinerary/:itemId/notes", requireAuth, async (req, res): Promise<void> => {
+router.post("/trips/:tripId/itinerary/:itemId/notes", requireAuth, requireTripAccess, async (req, res): Promise<void> => {
   const rawTrip = Array.isArray(req.params.tripId) ? req.params.tripId[0] : req.params.tripId;
   const rawItem = Array.isArray(req.params.itemId) ? req.params.itemId[0] : req.params.itemId;
   const tripId = parseInt(rawTrip, 10);

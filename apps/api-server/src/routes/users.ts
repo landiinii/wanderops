@@ -14,7 +14,7 @@ router.get("/users/me", requireAuth, async (req, res): Promise<void> => {
   }
   res.json({
     id: user.id,
-    clerkId: user.clerkId,
+    supabaseUserId: user.supabaseUserId,
     email: user.email,
     role: user.role,
     createdAt: user.createdAt,
@@ -28,15 +28,20 @@ router.patch("/users/me", requireAuth, async (req, res): Promise<void> => {
     return;
   }
 
-  const [user] = await db
-    .update(usersTable)
-    .set(parsed.data)
-    .where(eq(usersTable.id, req.dbUserId!))
-    .returning();
+  // Self-service role changes are blocked: roles are managed via Supabase
+  // app_metadata (admin-only) and synced into our users table on each sign-in.
+  if (parsed.data.role !== undefined) {
+    res.status(403).json({
+      error: "Roles are managed via Supabase app_metadata; ask an admin to change your role.",
+    });
+    return;
+  }
+
+  const [user] = await db.select().from(usersTable).where(eq(usersTable.id, req.dbUserId!));
 
   res.json({
     id: user.id,
-    clerkId: user.clerkId,
+    supabaseUserId: user.supabaseUserId,
     email: user.email,
     role: user.role,
     createdAt: user.createdAt,

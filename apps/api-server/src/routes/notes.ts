@@ -2,6 +2,7 @@ import { Router, type IRouter } from "express";
 import { eq, and } from "drizzle-orm";
 import { db, tripNotesTable } from "@workspace/db";
 import { requireAuth } from "../middlewares/requireAuth";
+import { requireTripAccess } from "../middlewares/requireTripAccess";
 import { CreateTripNoteBody, UpdateTripNoteBody } from "@workspace/api-zod";
 
 const router: IRouter = Router();
@@ -23,7 +24,7 @@ function formatNote(note: typeof tripNotesTable.$inferSelect) {
 }
 
 // List trip notes
-router.get("/trips/:tripId/notes", requireAuth, async (req, res): Promise<void> => {
+router.get("/trips/:tripId/notes", requireAuth, requireTripAccess, async (req, res): Promise<void> => {
   const tripId = parseInt(req.params.tripId as string, 10);
 
   const notes = await db
@@ -36,7 +37,7 @@ router.get("/trips/:tripId/notes", requireAuth, async (req, res): Promise<void> 
 });
 
 // Create trip note
-router.post("/trips/:tripId/notes", requireAuth, async (req, res): Promise<void> => {
+router.post("/trips/:tripId/notes", requireAuth, requireTripAccess, async (req, res): Promise<void> => {
   const tripId = parseInt(req.params.tripId as string, 10);
 
   if (req.dbUserRole === "Participant") {
@@ -69,7 +70,7 @@ router.post("/trips/:tripId/notes", requireAuth, async (req, res): Promise<void>
 });
 
 // Update trip note
-router.patch("/trips/:tripId/notes/:noteId", requireAuth, async (req, res): Promise<void> => {
+router.patch("/trips/:tripId/notes/:noteId", requireAuth, requireTripAccess, async (req, res): Promise<void> => {
   const tripId = parseInt(req.params.tripId as string, 10);
   const noteId = parseInt(req.params.noteId as string, 10);
 
@@ -110,7 +111,7 @@ router.patch("/trips/:tripId/notes/:noteId", requireAuth, async (req, res): Prom
 });
 
 // Delete trip note
-router.delete("/trips/:tripId/notes/:noteId", requireAuth, async (req, res): Promise<void> => {
+router.delete("/trips/:tripId/notes/:noteId", requireAuth, requireTripAccess, async (req, res): Promise<void> => {
   const tripId = parseInt(req.params.tripId as string, 10);
   const noteId = parseInt(req.params.noteId as string, 10);
 

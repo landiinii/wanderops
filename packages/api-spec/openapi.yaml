@@ -915,8 +915,10 @@ components:
       properties:
         id:
           type: integer
-        clerkId:
-          type: string
+        supabaseUserId:
+          type: ["string", "null"]
+          format: uuid
+          description: Supabase auth.users id. Null for invited-but-not-yet-signed-up placeholder rows.
         email:
           type: string
         role:
@@ -927,7 +929,6 @@ components:
           format: date-time
       required:
         - id
-        - clerkId
         - email
         - role
         - createdAt

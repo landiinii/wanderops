@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { eq, and, count, sql } from "drizzle-orm";
+import { eq, and, count, inArray, or, sql } from "drizzle-orm";
 import {
   db,
   tripsTable,
@@ -9,6 +9,7 @@ import {
   activityLogTable,
 } from "@workspace/db";
 import { requireAuth } from "../middlewares/requireAuth";
+import { requireTripAccess } from "../middlewares/requireTripAccess";
 import {
   CreateTripBody,
   UpdateTripBody,
@@ -25,38 +26,41 @@ router.get("/trips", requireAuth, async (req, res): Promise<void> => {
   const params = ListTripsQueryParams.safeParse(req.query);
   const status = params.success ? params.data.status : undefined;
 
-  let tripsQuery;
-
-  if (req.dbUserRole === "Advisor" || req.dbUserRole === "Admin") {
-    tripsQuery = db
-      .select()
-      .from(tripsTable)
-      .where(status ? eq(tripsTable.status, status) : undefined)
-      .orderBy(tripsTable.createdAt);
+  // Visibility:
+  //   Admin     → every trip
+  //   Advisor   → trips they own, plus any they were added to as a participant
+  //   Participant → trips they were added to
+  let scopeFilter;
+  if (req.dbUserRole === "Admin") {
+    scopeFilter = undefined;
   } else {
-    // Participants only see their own trips
-    const participantTrips = await db
+    const memberTrips = await db
       .select({ tripId: participantsTable.tripId })
       .from(participantsTable)
       .where(eq(participantsTable.userId, req.dbUserId!));
+    const memberIds = memberTrips.map((p) => p.tripId);
 
-    const tripIds = participantTrips.map((p) => p.tripId);
-    if (tripIds.length === 0) {
-      res.json([]);
-      return;
+    if (req.dbUserRole === "Advisor") {
+      scopeFilter = memberIds.length
+        ? or(eq(tripsTable.advisorId, req.dbUserId!), inArray(tripsTable.id, memberIds))
+        : eq(tripsTable.advisorId, req.dbUserId!);
+    } else {
+      // Participant
+      if (memberIds.length === 0) {
+        res.json([]);
+        return;
+      }
+      scopeFilter = inArray(tripsTable.id, memberIds);
     }
-    tripsQuery = db
-      .select()
-      .from(tripsTable)
-      .where(
-        status
-          ? and(eq(tripsTable.status, status), sql`${tripsTable.id} = ANY(${sql.raw(`ARRAY[${tripIds.join(",")}]`)})`)
-          : sql`${tripsTable.id} = ANY(${sql.raw(`ARRAY[${tripIds.join(",")}]`)})`,
-      )
-      .orderBy(tripsTable.createdAt);
   }
 
-  const trips = await tripsQuery;
+  const where = status
+    ? scopeFilter
+      ? and(scopeFilter, eq(tripsTable.status, status))
+      : eq(tripsTable.status, status)
+    : scopeFilter;
+
+  const trips = await db.select().from(tripsTable).where(where).orderBy(tripsTable.createdAt);
 
   const tripsWithCounts = await Promise.all(
     trips.map(async (trip) => {
@@ -113,7 +117,7 @@ router.post("/trips", requireAuth, async (req, res): Promise<void> => {
 });
 
 // Get trip by ID
-router.get("/trips/:tripId", requireAuth, async (req, res): Promise<void> => {
+router.get("/trips/:tripId", requireAuth, requireTripAccess, async (req, res): Promise<void> => {
   const raw = Array.isArray(req.params.tripId) ? req.params.tripId[0] : req.params.tripId;
   const tripId = parseInt(raw, 10);
 
@@ -155,12 +159,13 @@ router.get("/trips/:tripId", requireAuth, async (req, res): Promise<void> => {
 });
 
 // Update trip
-router.patch("/trips/:tripId", requireAuth, async (req, res): Promise<void> => {
+router.patch("/trips/:tripId", requireAuth, requireTripAccess, async (req, res): Promise<void> => {
   const raw = Array.isArray(req.params.tripId) ? req.params.tripId[0] : req.params.tripId;
   const tripId = parseInt(raw, 10);
 
-  if (req.dbUserRole === "Participant") {
-    res.status(403).json({ error: "Participants cannot update trips" });
+  // Only the trip's owning advisor (or an admin) can edit the trip itself.
+  if (req.dbUserRole !== "Admin" && !req.isTripAdvisor) {
+    res.status(403).json({ error: "Only the trip's advisor (or an admin) can update this trip" });
     return;
   }
 
@@ -197,12 +202,12 @@ router.patch("/trips/:tripId", requireAuth, async (req, res): Promise<void> => {
 });
 
 // Delete trip
-router.delete("/trips/:tripId", requireAuth, async (req, res): Promise<void> => {
+router.delete("/trips/:tripId", requireAuth, requireTripAccess, async (req, res): Promise<void> => {
   const raw = Array.isArray(req.params.tripId) ? req.params.tripId[0] : req.params.tripId;
   const tripId = parseInt(raw, 10);
 
-  if (req.dbUserRole === "Participant") {
-    res.status(403).json({ error: "Participants cannot delete trips" });
+  if (req.dbUserRole !== "Admin" && !req.isTripAdvisor) {
+    res.status(403).json({ error: "Only the trip's advisor (or an admin) can delete this trip" });
     return;
   }
 

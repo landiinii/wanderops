@@ -9,7 +9,7 @@ import type { UserRole } from './userRole';
 
 export interface User {
   id: number;
-  clerkId: string;
+  supabaseUserId?: string | null;
   email: string;
   role: UserRole;
   createdAt: Date;

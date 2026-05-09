@@ -2,11 +2,12 @@ import { Router, type IRouter } from "express";
 import { eq, and } from "drizzle-orm";
 import { db, travelGroupsTable } from "@workspace/db";
 import { requireAuth } from "../middlewares/requireAuth";
+import { requireTripAccess } from "../middlewares/requireTripAccess";
 import { CreateTravelGroupBody } from "@workspace/api-zod";
 
 const router: IRouter = Router();
 
-router.get("/trips/:tripId/groups", requireAuth, async (req, res): Promise<void> => {
+router.get("/trips/:tripId/groups", requireAuth, requireTripAccess, async (req, res): Promise<void> => {
   const raw = Array.isArray(req.params.tripId) ? req.params.tripId[0] : req.params.tripId;
   const tripId = parseInt(raw, 10);
   const groups = await db
@@ -16,7 +17,7 @@ router.get("/trips/:tripId/groups", requireAuth, async (req, res): Promise<void>
   res.json(groups.map((g) => ({ id: g.id, tripId: g.tripId, name: g.name })));
 });
 
-router.post("/trips/:tripId/groups", requireAuth, async (req, res): Promise<void> => {
+router.post("/trips/:tripId/groups", requireAuth, requireTripAccess, async (req, res): Promise<void> => {
   const raw = Array.isArray(req.params.tripId) ? req.params.tripId[0] : req.params.tripId;
   const tripId = parseInt(raw, 10);
 
@@ -39,7 +40,7 @@ router.post("/trips/:tripId/groups", requireAuth, async (req, res): Promise<void
   res.status(201).json({ id: group.id, tripId: group.tripId, name: group.name });
 });
 
-router.delete("/trips/:tripId/groups/:groupId", requireAuth, async (req, res): Promise<void> => {
+router.delete("/trips/:tripId/groups/:groupId", requireAuth, requireTripAccess, async (req, res): Promise<void> => {
   const rawTrip = Array.isArray(req.params.tripId) ? req.params.tripId[0] : req.params.tripId;
   const rawGroup = Array.isArray(req.params.groupId) ? req.params.groupId[0] : req.params.groupId;
   const tripId = parseInt(rawTrip, 10);

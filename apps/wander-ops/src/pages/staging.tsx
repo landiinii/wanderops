@@ -24,6 +24,7 @@ import {
 import { useState, useRef, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
+import { supabase } from "@/lib/supabase";
 
 type StepStatus = "pending" | "active" | "complete" | "error";
 
@@ -533,9 +534,13 @@ export default function Staging() {
     const body = buildConfirmBody(kind, draft);
     setConfirmingId(item.id);
     try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const token = sessionData.session?.access_token;
+      const headers: Record<string, string> = { "content-type": "application/json" };
+      if (token) headers.authorization = `Bearer ${token}`;
       const res = await fetch(`/api/trips/${id}/staging/${item.id}/confirm`, {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers,
         body: JSON.stringify(body),
       });
       if (!res.ok) {
@@ -612,9 +617,17 @@ export default function Staging() {
         return next;
       });
 
+      const { data: sessionData } = await supabase.auth.getSession();
+      const token = sessionData.session?.access_token;
+      const headers: Record<string, string> = {
+        "content-type": "application/json",
+        accept: "text/event-stream",
+      };
+      if (token) headers.authorization = `Bearer ${token}`;
+
       const response = await fetch(`/api/trips/${id}/staging/ai-ingest-stream`, {
         method: "POST",
-        headers: { "content-type": "application/json", accept: "text/event-stream" },
+        headers,
         body: JSON.stringify({ rawContent }),
       });
 
@@ -649,7 +662,7 @@ export default function Staging() {
         ingestParts.push(`${reviewQueueCount} in review queue`);
       }
       if (tripMetaUpdated) {
-        ingestParts.push("expedition name/dates updated");
+        ingestParts.push("trip name/dates updated");
       }
       if (ingestParts.length === 0) {
         ingestParts.push("No rows to stage or commit");

@@ -29,7 +29,7 @@ export default function Field() {
             Guest Portal
           </p>
           <h1 className="font-serif font-semibold text-4xl text-foreground mb-2">
-            Your Journeys
+            Your Trips
           </h1>
           {user && (
             <p className="text-muted-foreground font-sans text-sm font-light">
@@ -47,10 +47,10 @@ export default function Field() {
                 <Palmtree className="w-6 h-6 text-muted-foreground/30" />
               </div>
               <p className="font-serif font-semibold text-xl text-foreground mb-2">
-                No journeys scheduled
+                No trips scheduled
               </p>
               <p className="text-muted-foreground text-sm font-sans font-light">
-                Your upcoming expeditions will appear here once your concierge has prepared them.
+                Your upcoming trips will appear here once your concierge has prepared them.
               </p>
             </div>
           ) : (
