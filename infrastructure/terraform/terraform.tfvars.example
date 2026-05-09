@@ -1,0 +1,51 @@
+########################
+# Project
+########################
+project_name = "wanderops"
+# environment_override = ""   # leave blank — uses terraform.workspace
+
+########################
+# Cloudflare
+########################
+cloudflare_account_id = "REPLACE_WITH_ACCOUNT_ID"
+
+# Custom domains — leave manage_dns = false to skip and use *.pages.dev / *.workers.dev.
+manage_dns = false
+# cloudflare_zone_id = "REPLACE_WITH_ZONE_ID"
+# app_domain         = "app.wanderops.com"
+# api_domain         = "api.wanderops.com"
+# ai_domain          = "ai.wanderops.com"
+
+# Optional: connect Pages to GitHub for git-driven deploys.
+# Also requires uncommenting the `source` block in pages.tf.
+# pages_github_owner      = "your-org"
+# pages_github_repo       = "wanderops"
+# pages_production_branch = "main"
+
+########################
+# Supabase  (paste from dashboard → Project Settings)
+########################
+# Project ref = the 20-char slug in your Supabase URL, e.g. abcdefghijklmnopqrst
+supabase_project_ref = "REPLACE_WITH_PROJECT_REF"
+
+# Project Settings → API
+supabase_anon_key         = "REPLACE_WITH_ANON_KEY"
+supabase_service_role_key = "REPLACE_WITH_SERVICE_ROLE_KEY"
+
+# Project Settings → Database → Connection string → Transaction pooler (port 6543)
+# Be sure to URL-encode any special chars in the password.
+supabase_db_url = "postgres://postgres.<project_ref>:<password>@aws-0-<region>.pooler.supabase.com:6543/postgres"
+
+########################
+# Worker secrets
+########################
+# Bound into the ai-service worker as OPENAI_API_KEY.
+# openai_api_key = ""
+
+# Free-form extras — name -> value. Pushed to the worker by sync-worker-secrets.sh.
+# extra_api_server_secrets = {
+#   STRIPE_SECRET_KEY = "sk_live_..."
+# }
+# extra_ai_service_secrets = {
+#   ANTHROPIC_API_KEY = "..."
+# }
