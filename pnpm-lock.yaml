@@ -128,6 +128,9 @@ importers:
       '@supabase/supabase-js':
         specifier: ^2.105.4
         version: 2.105.4
+      '@surgeapi/node':
+        specifier: ^0.43.0
+        version: 0.43.0
       '@workspace/api-zod':
         specifier: workspace:*
         version: link:../../packages/api-zod

@@ -20,10 +20,25 @@ export const UserRole = {
 
 export interface User {
   id: number;
-  /** Supabase auth.users id. Null for invited-but-not-yet-signed-up placeholder rows. @nullable */
+  /**
+     * Supabase auth.users id. Null for invited-but-not-yet-signed-up placeholder rows.
+     * @nullable
+     */
   supabaseUserId?: string | null;
   email: string;
   role: UserRole;
+  /**
+     * Advisor-maintained notes (restaurant picks by area, supplier contacts, policies) fed into AI for planning and concierge. Null for participants and when unset. Not exposed to other users' APIs.
+
+     * @maxLength 32000
+     * @nullable
+     */
+  advisorContext?: string | null;
+  /**
+     * ITU E.164 mobile number (e.g. +15551234567) for Surge SMS concierge. Null when unset.
+     * @nullable
+     */
+  phoneE164?: string | null;
   createdAt: string;
 }
 
@@ -37,6 +52,17 @@ export const UpdateUserBodyRole = {
 
 export interface UpdateUserBody {
   role?: UpdateUserBodyRole;
+  /**
+     * Replace or clear advisor playbook notes (advisors and admins only).
+     * @maxLength 32000
+     * @nullable
+     */
+  advisorContext?: string | null;
+  /**
+     * Set or clear E.164 phone for SMS concierge (participants). Omit to leave unchanged.
+     * @nullable
+     */
+  phoneE164?: string | null;
 }
 
 export interface Location {
@@ -249,6 +275,18 @@ export interface CreateEventResourceBody {
   url: string;
 }
 
+export type StagingItemStagingKind = typeof StagingItemStagingKind[keyof typeof StagingItemStagingKind] | null;
+
+
+export const StagingItemStagingKind = {
+  event: 'event',
+  asset: 'asset',
+  opportunity: 'opportunity',
+  note: 'note',
+} as const;
+
+export type StagingItemParsedPayload = { [key: string]: unknown } | null;
+
 export type StagingItemStatus = typeof StagingItemStatus[keyof typeof StagingItemStatus];
 
 
@@ -262,6 +300,8 @@ export interface StagingItem {
   id: number;
   tripId: number;
   rawRow: string;
+  stagingKind?: StagingItemStagingKind;
+  parsedPayload?: StagingItemParsedPayload;
   /** @nullable */
   proposedType?: string | null;
   /** @nullable */
@@ -280,17 +320,214 @@ export interface UploadCsvBody {
   rawContent: string;
 }
 
-export type ConfirmStagingBodyDetails = { [key: string]: unknown };
+export type ConfirmStagingCommitEventKind = typeof ConfirmStagingCommitEventKind[keyof typeof ConfirmStagingCommitEventKind];
 
-export interface ConfirmStagingBody {
+
+export const ConfirmStagingCommitEventKind = {
+  event: 'event',
+} as const;
+
+export type ConfirmStagingCommitEventDetails = { [key: string]: unknown };
+
+export interface ConfirmStagingCommitEvent {
+  kind: ConfirmStagingCommitEventKind;
+  title: string;
+  eventType: string;
+  startTime: string;
+  /** @nullable */
+  endTime?: string | null;
+  /** @nullable */
+  locationName?: string | null;
+  details?: ConfirmStagingCommitEventDetails;
+}
+
+export type ConfirmStagingCommitAssetKind = typeof ConfirmStagingCommitAssetKind[keyof typeof ConfirmStagingCommitAssetKind];
+
+
+export const ConfirmStagingCommitAssetKind = {
+  asset: 'asset',
+} as const;
+
+export type ConfirmStagingCommitAssetCategory = typeof ConfirmStagingCommitAssetCategory[keyof typeof ConfirmStagingCommitAssetCategory];
+
+
+export const ConfirmStagingCommitAssetCategory = {
+  lodging: 'lodging',
+  transportation_local: 'transportation_local',
+} as const;
+
+export type ConfirmStagingCommitAssetDetails = { [key: string]: unknown };
+
+export interface ConfirmStagingCommitAsset {
+  kind: ConfirmStagingCommitAssetKind;
+  category: ConfirmStagingCommitAssetCategory;
+  title: string;
+  /** @nullable */
+  locationName?: string | null;
+  details?: ConfirmStagingCommitAssetDetails;
+}
+
+export type ConfirmStagingCommitOpportunityKind = typeof ConfirmStagingCommitOpportunityKind[keyof typeof ConfirmStagingCommitOpportunityKind];
+
+
+export const ConfirmStagingCommitOpportunityKind = {
+  opportunity: 'opportunity',
+} as const;
+
+export type ConfirmStagingCommitOpportunityDetails = { [key: string]: unknown };
+
+export interface ConfirmStagingCommitOpportunity {
+  kind: ConfirmStagingCommitOpportunityKind;
+  title: string;
+  /** @nullable */
+  locationName?: string | null;
+  details?: ConfirmStagingCommitOpportunityDetails;
+}
+
+export type ConfirmStagingCommitNoteKind = typeof ConfirmStagingCommitNoteKind[keyof typeof ConfirmStagingCommitNoteKind];
+
+
+export const ConfirmStagingCommitNoteKind = {
+  note: 'note',
+} as const;
+
+export type ConfirmStagingCommitNoteDetails = { [key: string]: unknown };
+
+export interface ConfirmStagingCommitNote {
+  kind: ConfirmStagingCommitNoteKind;
+  /** @nullable */
+  title?: string | null;
+  content: string;
+  isTask: boolean;
+  /** @nullable */
+  dueAt?: string | null;
+  /** @nullable */
+  locationName?: string | null;
+  /** @nullable */
+  groupName?: string | null;
+  details?: ConfirmStagingCommitNoteDetails;
+}
+
+export type ConfirmStagingLegacyEventDetails = { [key: string]: unknown };
+
+export interface ConfirmStagingLegacyEvent {
   title: string;
   eventType: string;
   startTime: string;
   /** @nullable */
   endTime?: string | null;
   locationName: string;
-  details?: ConfirmStagingBodyDetails;
+  details?: ConfirmStagingLegacyEventDetails;
 }
+
+/**
+ * Prefer a discriminated payload with `kind`. Legacy clients may POST the flat event shape
+(no `kind`) which is treated as an itinerary event commit.
+
+ */
+export type ConfirmStagingBody = ConfirmStagingCommitEvent | ConfirmStagingCommitAsset | ConfirmStagingCommitOpportunity | ConfirmStagingCommitNote | ConfirmStagingLegacyEvent;
+
+export type StagingCommittedEventKind = typeof StagingCommittedEventKind[keyof typeof StagingCommittedEventKind];
+
+
+export const StagingCommittedEventKind = {
+  event: 'event',
+} as const;
+
+export type StagingCommittedEventDetails = { [key: string]: unknown };
+
+export interface StagingCommittedEvent {
+  kind: StagingCommittedEventKind;
+  id: number;
+  tripId: number;
+  /** @nullable */
+  locationId?: number | null;
+  title: string;
+  startTime: string;
+  /** @nullable */
+  endTime?: string | null;
+  eventType: string;
+  details: StagingCommittedEventDetails;
+  createdAt: string;
+}
+
+export type StagingCommittedAssetKind = typeof StagingCommittedAssetKind[keyof typeof StagingCommittedAssetKind];
+
+
+export const StagingCommittedAssetKind = {
+  asset: 'asset',
+} as const;
+
+export type StagingCommittedAssetCategory = typeof StagingCommittedAssetCategory[keyof typeof StagingCommittedAssetCategory];
+
+
+export const StagingCommittedAssetCategory = {
+  lodging: 'lodging',
+  transportation_local: 'transportation_local',
+} as const;
+
+export type StagingCommittedAssetDetails = { [key: string]: unknown };
+
+export interface StagingCommittedAsset {
+  kind: StagingCommittedAssetKind;
+  id: number;
+  tripId: number;
+  /** @nullable */
+  locationId?: number | null;
+  category: StagingCommittedAssetCategory;
+  title: string;
+  details: StagingCommittedAssetDetails;
+  createdAt: string;
+}
+
+export type StagingCommittedOpportunityKind = typeof StagingCommittedOpportunityKind[keyof typeof StagingCommittedOpportunityKind];
+
+
+export const StagingCommittedOpportunityKind = {
+  opportunity: 'opportunity',
+} as const;
+
+export type StagingCommittedOpportunityDetails = { [key: string]: unknown };
+
+export interface StagingCommittedOpportunity {
+  kind: StagingCommittedOpportunityKind;
+  id: number;
+  tripId: number;
+  /** @nullable */
+  locationId?: number | null;
+  title: string;
+  details: StagingCommittedOpportunityDetails;
+  createdAt: string;
+}
+
+export type StagingCommittedNoteKind = typeof StagingCommittedNoteKind[keyof typeof StagingCommittedNoteKind];
+
+
+export const StagingCommittedNoteKind = {
+  note: 'note',
+} as const;
+
+export type StagingCommittedNoteDetails = { [key: string]: unknown };
+
+export interface StagingCommittedNote {
+  kind: StagingCommittedNoteKind;
+  id: number;
+  tripId: number;
+  /** @nullable */
+  locationId?: number | null;
+  /** @nullable */
+  groupId?: number | null;
+  /** @nullable */
+  title?: string | null;
+  content: string;
+  isTask: boolean;
+  /** @nullable */
+  dueAt?: string | null;
+  details: StagingCommittedNoteDetails;
+  createdAt: string;
+}
+
+export type StagingCommitResult = StagingCommittedEvent | StagingCommittedAsset | StagingCommittedOpportunity | StagingCommittedNote;
 
 export type TripAssetCategory = typeof TripAssetCategory[keyof typeof TripAssetCategory];
 

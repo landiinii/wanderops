@@ -12,3 +12,4 @@ export * from "./event_resources";
 export * from "./trip_assets";
 export * from "./opportunities";
 export * from "./trip_notes";
+export * from "./surge_webhook_events";

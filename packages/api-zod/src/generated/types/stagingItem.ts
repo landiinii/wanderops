@@ -5,12 +5,16 @@
  * Wander-Ops API — luxury travel concierge SaaS
  * OpenAPI spec version: 0.2.0
  */
+import type { StagingItemParsedPayload } from './stagingItemParsedPayload';
+import type { StagingItemStagingKind } from './stagingItemStagingKind';
 import type { StagingItemStatus } from './stagingItemStatus';
 
 export interface StagingItem {
   id: number;
   tripId: number;
   rawRow: string;
+  stagingKind?: StagingItemStagingKind;
+  parsedPayload?: StagingItemParsedPayload;
   /** @nullable */
   proposedType?: string | null;
   /** @nullable */

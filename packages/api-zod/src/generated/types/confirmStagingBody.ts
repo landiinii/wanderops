@@ -5,14 +5,15 @@
  * Wander-Ops API — luxury travel concierge SaaS
  * OpenAPI spec version: 0.2.0
  */
-import type { ConfirmStagingBodyDetails } from './confirmStagingBodyDetails';
+import type { ConfirmStagingCommitAsset } from './confirmStagingCommitAsset';
+import type { ConfirmStagingCommitEvent } from './confirmStagingCommitEvent';
+import type { ConfirmStagingCommitNote } from './confirmStagingCommitNote';
+import type { ConfirmStagingCommitOpportunity } from './confirmStagingCommitOpportunity';
+import type { ConfirmStagingLegacyEvent } from './confirmStagingLegacyEvent';
 
-export interface ConfirmStagingBody {
-  title: string;
-  eventType: string;
-  startTime: Date;
-  /** @nullable */
-  endTime?: Date | null;
-  locationName: string;
-  details?: ConfirmStagingBodyDetails;
-}
+/**
+ * Prefer a discriminated payload with `kind`. Legacy clients may POST the flat event shape
+(no `kind`) which is treated as an itinerary event commit.
+
+ */
+export type ConfirmStagingBody = ConfirmStagingCommitEvent | ConfirmStagingCommitAsset | ConfirmStagingCommitOpportunity | ConfirmStagingCommitNote | ConfirmStagingLegacyEvent;

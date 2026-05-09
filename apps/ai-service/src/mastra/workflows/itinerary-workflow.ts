@@ -9,7 +9,9 @@ import {
 } from '@workspace/api-zod';
 
 const extractionPrompt = `Parse the provided raw itinerary source content and return only structured itinerary data.
-Treat the input as raw text from any file type (CSV, TXT, PDF extract, email export, notes, etc.).`;
+Treat the input as raw text from any file type (CSV, TXT, PDF extract, email export, notes, etc.).
+When ADVISOR_PLAYBOOK text is present, you may use it only to resolve ambiguous venue names, supplier contacts, or area conventions — extracted rows must still be supported by the raw source text (sourceExcerpt); do not invent itinerary facts solely from the playbook.`;
+
 
 const stagingRowSchema = zod.object({
   rawRow: zod.string(),
@@ -32,6 +34,7 @@ const parseItineraryStep = createStep({
   inputSchema: zod.object({
     rawContent: zod.string(),
     userId: zod.string(),
+    advisorPlaybook: zod.string().optional(),
   }),
   outputSchema: zod.object({
     structuredData: itineraryExtractionSchema,
@@ -40,9 +43,14 @@ const parseItineraryStep = createStep({
     const agent = mastra?.getAgent('itineraryAgent');
     if (!agent) throw new Error('Agent not found: itineraryAgent');
 
+    const playbook =
+      typeof inputData.advisorPlaybook === "string" && inputData.advisorPlaybook.trim()
+        ? `\n\nADVISOR_PLAYBOOK:\n${inputData.advisorPlaybook.trim()}\n`
+        : "";
+
     const result = await agent.generate(
       `User ID: ${inputData.userId}
-
+${playbook}
 Raw source content:
 ${inputData.rawContent}`,
       {
@@ -147,6 +155,7 @@ const itineraryWorkflow = createWorkflow({
   inputSchema: zod.object({
     rawContent: zod.string(),
     userId: zod.string(),
+    advisorPlaybook: zod.string().optional(),
   }),
   outputSchema: zod.object({
     rows: zod.array(stagingRowSchema),

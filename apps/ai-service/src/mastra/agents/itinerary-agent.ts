@@ -18,6 +18,7 @@ Hard requirements:
 - Every "details" field must be an array of key/value objects:
   [{ "key": "confirmation", "value": "ABC123" }]
 - For each event, asset, opportunity, and note, set sourceExcerpt to a short verbatim quote from the raw source text that supports that row (required whenever the source contains relevant text; use "" only if there is no applicable span).
+- If the user message includes ADVISOR_PLAYBOOK, use it only to disambiguate names or fill standardized details when consistent with the raw source excerpt — never fabricate itinerary rows from the playbook alone.
 
 Semantic mapping targets:
 - Assets: lodging, transportation_local

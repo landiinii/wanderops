@@ -9,4 +9,15 @@ import type { UpdateUserBodyRole } from './updateUserBodyRole';
 
 export interface UpdateUserBody {
   role?: UpdateUserBodyRole;
+  /**
+     * Replace or clear advisor playbook notes (advisors and admins only).
+     * @maxLength 32000
+     * @nullable
+     */
+  advisorContext?: string | null;
+  /**
+     * Set or clear E.164 phone for SMS concierge (participants). Omit to leave unchanged.
+     * @nullable
+     */
+  phoneE164?: string | null;
 }

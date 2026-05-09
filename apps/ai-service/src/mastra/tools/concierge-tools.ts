@@ -10,11 +10,16 @@ import {
 } from '@workspace/db';
 
 const conciergeContextSchema = z.object({
-  tripId: z.number().describe('Trip id from CONCIERGE_TRIP_CONTEXT in the user message'),
+  tripId: z
+    .number()
+    .describe('Trip id to load — must be listed in allowedTripIds from CONCIERGE_TRIP_CONTEXT'),
   actorUserId: z.number().describe('User id from CONCIERGE_TRIP_CONTEXT'),
   actorRole: z
     .enum(['Advisor', 'Admin', 'Participant'])
     .describe('Role from CONCIERGE_TRIP_CONTEXT'),
+  allowedTripIds: z
+    .array(z.number())
+    .describe('Copy the allowedTripIds array verbatim from CONCIERGE_TRIP_CONTEXT on every call'),
 });
 
 export async function assertConciergeTripAccess(
@@ -44,10 +49,29 @@ export async function assertConciergeTripAccess(
   return { ok: false, error: 'Concierge trip tools are not available for this session.' };
 }
 
+function assertTripIdAllowed(
+  tripId: number,
+  allowedTripIds: number[],
+): { ok: true } | { ok: false; error: string } {
+  if (allowedTripIds.length === 0) {
+    return {
+      ok: false,
+      error: 'No trips are in scope for this conversation. Do not call concierge trip tools.',
+    };
+  }
+  if (!allowedTripIds.includes(tripId)) {
+    return {
+      ok: false,
+      error: `Trip id ${tripId} is not permitted. Use only ids from allowedTripIds.`,
+    };
+  }
+  return { ok: true };
+}
+
 export const getTripSummaryConciergeTool = createTool({
   id: 'get-trip-summary-concierge',
   description:
-    'Read high-level details for the current trip (name, dates, status, welcome blurb). Use CONCIERGE_TRIP_CONTEXT for ids — never guess tripId.',
+    'Read high-level details for one trip (name, dates, status, welcome blurb). For tripId, choose any id from allowedTripIds. You may call this tool multiple times in one turn for different trips.',
   inputSchema: conciergeContextSchema,
   outputSchema: z.object({
     success: z.boolean(),
@@ -64,6 +88,10 @@ export const getTripSummaryConciergeTool = createTool({
       .optional(),
   }),
   execute: async (inputData) => {
+    const allowed = assertTripIdAllowed(inputData.tripId, inputData.allowedTripIds);
+    if (!allowed.ok) {
+      return { success: false, message: allowed.error };
+    }
     const access = await assertConciergeTripAccess(
       inputData.tripId,
       inputData.actorUserId,
@@ -100,7 +128,7 @@ export const getTripSummaryConciergeTool = createTool({
 export const listTripItineraryConciergeTool = createTool({
   id: 'list-trip-itinerary-concierge',
   description:
-    'List scheduled itinerary events for this trip only (times, titles, types, locations, notes in details). Read-only. Call when the traveler asks about the schedule, flights, lodging blocks, activities, or timing. Use CONCIERGE_TRIP_CONTEXT for tripId — never use another trip.',
+    'List scheduled itinerary events for one trip (times, titles, types, locations). Read-only. For tripId, choose any id from allowedTripIds. Call again with a different tripId to compare or combine schedules.',
   inputSchema: conciergeContextSchema,
   outputSchema: z.object({
     success: z.boolean(),
@@ -121,6 +149,10 @@ export const listTripItineraryConciergeTool = createTool({
       .optional(),
   }),
   execute: async (inputData) => {
+    const allowed = assertTripIdAllowed(inputData.tripId, inputData.allowedTripIds);
+    if (!allowed.ok) {
+      return { success: false, message: allowed.error };
+    }
     const access = await assertConciergeTripAccess(
       inputData.tripId,
       inputData.actorUserId,

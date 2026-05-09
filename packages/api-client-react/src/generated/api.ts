@@ -40,6 +40,7 @@ import type {
   Location,
   Opportunity,
   Participant,
+  StagingCommitResult,
   StagingItem,
   TravelGroup,
   Trip,
@@ -1957,9 +1958,9 @@ export const getConfirmStagingItemUrl = (tripId: number,
  */
 export const confirmStagingItem = async (tripId: number,
     stagingId: number,
-    confirmStagingBody: ConfirmStagingBody, options?: RequestInit): Promise<ItineraryEvent> => {
+    confirmStagingBody: ConfirmStagingBody, options?: RequestInit): Promise<StagingCommitResult> => {
 
-  return customFetch<ItineraryEvent>(getConfirmStagingItemUrl(tripId,stagingId),
+  return customFetch<StagingCommitResult>(getConfirmStagingItemUrl(tripId,stagingId),
   {
     ...options,
     method: 'POST',

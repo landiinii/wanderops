@@ -9,8 +9,24 @@ import type { UserRole } from './userRole';
 
 export interface User {
   id: number;
+  /**
+     * Supabase auth.users id. Null for invited-but-not-yet-signed-up placeholder rows.
+     * @nullable
+     */
   supabaseUserId?: string | null;
   email: string;
   role: UserRole;
+  /**
+     * Advisor-maintained notes (restaurant picks by area, supplier contacts, policies) fed into AI for planning and concierge. Null for participants and when unset. Not exposed to other users' APIs.
+
+     * @maxLength 32000
+     * @nullable
+     */
+  advisorContext?: string | null;
+  /**
+     * ITU E.164 mobile number (e.g. +15551234567) for Surge SMS concierge. Null when unset.
+     * @nullable
+     */
+  phoneE164?: string | null;
   createdAt: Date;
 }

@@ -924,6 +924,15 @@ components:
         role:
           type: string
           enum: [Admin, Advisor, Participant]
+        advisorContext:
+          type: ["string", "null"]
+          maxLength: 32000
+          description: >
+            Advisor-maintained notes (restaurant picks by area, supplier contacts, policies) fed into AI
+            for planning and concierge. Null for participants and when unset. Not exposed to other users' APIs.
+        phoneE164:
+          type: ["string", "null"]
+          description: ITU E.164 mobile number (e.g. +15551234567) for Surge SMS concierge. Null when unset.
         createdAt:
           type: string
           format: date-time
@@ -939,6 +948,13 @@ components:
         role:
           type: string
           enum: [Advisor, Participant]
+        advisorContext:
+          type: ["string", "null"]
+          maxLength: 32000
+          description: Replace or clear advisor playbook notes (advisors and admins only).
+        phoneE164:
+          type: ["string", "null"]
+          description: Set or clear E.164 phone for SMS concierge (participants). Omit to leave unchanged.
 
     Location:
       type: object

@@ -6,4 +6,4 @@
  * OpenAPI spec version: 0.2.0
  */
 
-export type ConfirmStagingBodyDetails = { [key: string]: unknown };
+export type ConfirmStagingCommitAssetDetails = { [key: string]: unknown };

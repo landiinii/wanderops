@@ -19,11 +19,17 @@ export const HealthCheckResponse = zod.object({
 /**
  * @summary Get current user profile
  */
+export const getMeResponseAdvisorContextMax = 32000;
+
+
+
 export const GetMeResponse = zod.object({
   "id": zod.number(),
-  "supabaseUserId": zod.string().uuid().nullable().optional(),
+  "supabaseUserId": zod.string().uuid().nullish().describe('Supabase auth.users id. Null for invited-but-not-yet-signed-up placeholder rows.'),
   "email": zod.string(),
   "role": zod.enum(['Admin', 'Advisor', 'Participant']),
+  "advisorContext": zod.string().max(getMeResponseAdvisorContextMax).nullish().describe('Advisor-maintained notes (restaurant picks by area, supplier contacts, policies) fed into AI for planning and concierge. Null for participants and when unset. Not exposed to other users\' APIs.\n'),
+  "phoneE164": zod.string().nullish().describe('ITU E.164 mobile number (e.g. +15551234567) for Surge SMS concierge. Null when unset.'),
   "createdAt": zod.coerce.date()
 })
 
@@ -31,15 +37,27 @@ export const GetMeResponse = zod.object({
 /**
  * @summary Update current user profile (role assignment)
  */
+export const updateMeBodyAdvisorContextMax = 32000;
+
+
+
 export const UpdateMeBody = zod.object({
-  "role": zod.enum(['Advisor', 'Participant']).optional()
+  "role": zod.enum(['Advisor', 'Participant']).optional(),
+  "advisorContext": zod.string().max(updateMeBodyAdvisorContextMax).nullish().describe('Replace or clear advisor playbook notes (advisors and admins only).'),
+  "phoneE164": zod.string().nullish().describe('Set or clear E.164 phone for SMS concierge (participants). Omit to leave unchanged.')
 })
+
+export const updateMeResponseAdvisorContextMax = 32000;
+
+
 
 export const UpdateMeResponse = zod.object({
   "id": zod.number(),
-  "supabaseUserId": zod.string().uuid().nullable().optional(),
+  "supabaseUserId": zod.string().uuid().nullish().describe('Supabase auth.users id. Null for invited-but-not-yet-signed-up placeholder rows.'),
   "email": zod.string(),
   "role": zod.enum(['Admin', 'Advisor', 'Participant']),
+  "advisorContext": zod.string().max(updateMeResponseAdvisorContextMax).nullish().describe('Advisor-maintained notes (restaurant picks by area, supplier contacts, policies) fed into AI for planning and concierge. Null for participants and when unset. Not exposed to other users\' APIs.\n'),
+  "phoneE164": zod.string().nullish().describe('ITU E.164 mobile number (e.g. +15551234567) for Surge SMS concierge. Null when unset.'),
   "createdAt": zod.coerce.date()
 })
 
@@ -432,6 +450,8 @@ export const ListStagingItemsResponseItem = zod.object({
   "id": zod.number(),
   "tripId": zod.number(),
   "rawRow": zod.string(),
+  "stagingKind": zod.enum(['event', 'asset', 'opportunity', 'note']).nullish(),
+  "parsedPayload": zod.record(zod.string(), zod.unknown()).nullish(),
   "proposedType": zod.string().nullish(),
   "proposedStartTime": zod.coerce.date().nullish(),
   "proposedEndTime": zod.coerce.date().nullish(),
@@ -463,16 +483,42 @@ export const ConfirmStagingItemParams = zod.object({
   "stagingId": zod.coerce.number()
 })
 
-export const ConfirmStagingItemBody = zod.object({
+export const ConfirmStagingItemBody = zod.union([zod.object({
+  "kind": zod.enum(['event']),
+  "title": zod.string(),
+  "eventType": zod.string(),
+  "startTime": zod.coerce.date(),
+  "endTime": zod.coerce.date().nullish(),
+  "locationName": zod.string().nullish(),
+  "details": zod.record(zod.string(), zod.unknown()).optional()
+}),zod.object({
+  "kind": zod.enum(['asset']),
+  "category": zod.enum(['lodging', 'transportation_local']),
+  "title": zod.string(),
+  "locationName": zod.string().nullish(),
+  "details": zod.record(zod.string(), zod.unknown()).optional()
+}),zod.object({
+  "kind": zod.enum(['opportunity']),
+  "title": zod.string(),
+  "locationName": zod.string().nullish(),
+  "details": zod.record(zod.string(), zod.unknown()).optional()
+}),zod.object({
+  "kind": zod.enum(['note']),
+  "title": zod.string().nullish(),
+  "content": zod.string(),
+  "isTask": zod.boolean(),
+  "dueAt": zod.coerce.date().nullish(),
+  "locationName": zod.string().nullish(),
+  "groupName": zod.string().nullish(),
+  "details": zod.record(zod.string(), zod.unknown()).optional()
+}),zod.object({
   "title": zod.string(),
   "eventType": zod.string(),
   "startTime": zod.coerce.date(),
   "endTime": zod.coerce.date().nullish(),
   "locationName": zod.string(),
-  "details": zod.object({
-
-}).passthrough().optional()
-})
+  "details": zod.record(zod.string(), zod.unknown()).optional()
+})]).describe('Prefer a discriminated payload with `kind`. Legacy clients may POST the flat event shape\n(no `kind`) which is treated as an itinerary event commit.\n')
 
 
 /**

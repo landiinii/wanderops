@@ -4,14 +4,22 @@ import { z } from "zod";
 import { and, eq } from "drizzle-orm";
 import { requireAuth } from "../middlewares/requireAuth";
 import { requireTripAccess } from "../middlewares/requireTripAccess";
-import { db, stagingBufferTable, activityLogTable, tripsTable, participantsTable } from "@workspace/db";
+import {
+  db,
+  stagingBufferTable,
+  activityLogTable,
+  tripsTable,
+  participantsTable,
+} from "@workspace/db";
 import { parseMastraRecordStream } from "../lib/mastraWorkflowStream";
 import { tryAutoCommitIngestEvent } from "../lib/ingestAutoCommitEvent";
+import { callMastraAgent, MAS_TRA_BASE_URL } from "../lib/mastraAgentCall";
 import {
-  extractTextFromMastraGenerate,
-  extractToolTraceFromMastraGenerate,
-  type MastraAgentGenerateResult,
-} from "../lib/mastraAgentGenerate";
+  getAdvisorPlaybookForTrip,
+  advisorPlaybookPromptBlock,
+  resolveInAppConciergePrompt,
+  userCanAccessTripForConciergeChat,
+} from "../lib/conciergeSession";
 
 const router: IRouter = Router();
 
@@ -102,7 +110,6 @@ function normalizeWorkflowRow(row: unknown): StagingInsertRow | null {
   };
 }
 
-const MAS_TRA_BASE_URL = process.env.MASTRA_API_BASE_URL || "http://localhost:4111/api";
 const ITINERARY_WORKFLOW_ID = "itineraryWorkflow";
 
 function normalizeWhitespace(input: string): string {
@@ -294,29 +301,6 @@ function writeSse(res: Response, data: unknown): void {
   res.write(`data: ${JSON.stringify(data)}\n\n`);
 }
 
-async function userCanAccessTripForConciergeChat(
-  tripId: number,
-  userId: number,
-  role: string,
-): Promise<{ ok: true } | { ok: false; error: string }> {
-  const [trip] = await db.select().from(tripsTable).where(eq(tripsTable.id, tripId));
-  if (!trip) return { ok: false, error: "Trip not found" };
-  if (role === "Admin") return { ok: true };
-  if (role === "Advisor") {
-    if (trip.advisorId !== userId) return { ok: false, error: "You do not have access to this trip" };
-    return { ok: true };
-  }
-  if (role === "Participant") {
-    const [row] = await db
-      .select()
-      .from(participantsTable)
-      .where(and(eq(participantsTable.tripId, tripId), eq(participantsTable.userId, userId)));
-    if (!row) return { ok: false, error: "You are not a guest on this trip" };
-    return { ok: true };
-  }
-  return { ok: false, error: "Concierge chat is not available for this role" };
-}
-
 function initSse(res: Response): void {
   res.status(200);
   res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
@@ -326,48 +310,6 @@ function initSse(res: Response): void {
   if (typeof (res as Response & { flushHeaders?: () => void }).flushHeaders === "function") {
     (res as Response & { flushHeaders: () => void }).flushHeaders();
   }
-}
-
-async function callMastraAgent(agentId: string, prompt: string): Promise<MastraAgentGenerateResult> {
-  const endpoint = `${MAS_TRA_BASE_URL}/agents/${agentId}/generate`;
-
-  const payloads: Array<Record<string, unknown>> = [
-    { messages: [{ role: "user", content: prompt }] },
-    { prompt },
-    { input: prompt },
-  ];
-
-  let lastError: string | null = null;
-
-  for (const payload of payloads) {
-    try {
-      const response = await fetch(endpoint, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-
-      if (!response.ok) {
-        const bodyText = await response.text();
-        lastError = `Mastra returned ${response.status}: ${bodyText}`;
-        continue;
-      }
-
-      const data = (await response.json()) as Record<string, unknown>;
-      const text = extractTextFromMastraGenerate(data);
-      const toolTrace = extractToolTraceFromMastraGenerate(data);
-
-      if (text.trim()) {
-        return { text: text.trim(), toolTrace };
-      }
-
-      lastError = "Mastra response did not include text output.";
-    } catch (error) {
-      lastError = error instanceof Error ? error.message : "Unknown error";
-    }
-  }
-
-  throw new Error(lastError || "Unable to call Mastra agent.");
 }
 
 async function callMastraWorkflow(
@@ -399,33 +341,37 @@ router.post("/ai/chat", requireAuth, async (req, res): Promise<void> => {
   const { message, tripId } = parsed.data;
 
   if (tripId !== undefined) {
-    const access = await userCanAccessTripForConciergeChat(
-      tripId,
-      req.dbUserId!,
-      req.dbUserRole ?? "",
-    );
+    const access = await userCanAccessTripForConciergeChat(tripId, req.dbUserId!, req.dbUserRole ?? "");
     if (!access.ok) {
       res.status(403).json({ error: access.error });
       return;
     }
   }
 
-  const contextBlock =
-    tripId !== undefined
-      ? `CONCIERGE_TRIP_CONTEXT: ${JSON.stringify({
-          tripId,
-          actorUserId: req.dbUserId!,
-          actorRole: req.dbUserRole,
-        })}\n\n`
-      : "";
+  let prompt: string;
+  let memoryOpts: { memory: { thread: string; resource: string } };
+  let includeToolTrace: boolean;
 
-  const prompt = `${contextBlock}User ID: ${String(req.dbUserId)}\n\nMessage:\n${message}`;
+  const resolved = await resolveInAppConciergePrompt({
+    dbUserId: req.dbUserId!,
+    role: req.dbUserRole ?? "",
+    tripId,
+  });
+  if ("mode" in resolved) {
+    prompt = `User ID: ${String(req.dbUserId)}\n\nMessage:\n${message}`;
+    memoryOpts = { memory: resolved.memory };
+    includeToolTrace = false;
+  } else {
+    prompt = `${resolved.conciergeContext}${resolved.advisorPlaybooks}User ID: ${String(req.dbUserId)}\n\nMessage:\n${message}`;
+    memoryOpts = { memory: resolved.memory };
+    includeToolTrace = true;
+  }
 
   try {
-    const { text: reply, toolTrace } = await callMastraAgent("concierge-agent", prompt);
+    const { text: reply, toolTrace } = await callMastraAgent("concierge-agent", prompt, memoryOpts);
     res.json({
       reply,
-      ...(tripId !== undefined ? { toolTrace } : {}),
+      ...(includeToolTrace ? { toolTrace } : {}),
     });
   } catch (error) {
     res.status(502).json({
@@ -465,12 +411,19 @@ router.post("/ai/planning-chat", requireAuth, async (req, res): Promise<void> =>
     actorRole: req.dbUserRole as "Admin" | "Advisor",
   };
 
+  const advisorPlaybook = await getAdvisorPlaybookForTrip(tripId);
+
   const prompt = `TRIP_PLANNER_CONTEXT: ${JSON.stringify(context)}
 
-Message:\n${message}`;
+${advisorPlaybookPromptBlock(advisorPlaybook)}Message:\n${message}`;
 
   try {
-    const { text: reply, toolTrace } = await callMastraAgent("planning-agent", prompt);
+    const { text: reply, toolTrace } = await callMastraAgent("planning-agent", prompt, {
+      memory: {
+        thread: `web:user:${req.dbUserId!}:planning:${tripId}`,
+        resource: `user:${req.dbUserId!}`,
+      },
+    });
     res.json({ reply, toolTrace });
   } catch (error) {
     res.status(502).json({
@@ -501,9 +454,11 @@ router.post("/trips/:tripId/staging/ai-ingest", requireAuth, requireTripAccess, 
   }
 
   try {
+    const advisorPlaybook = await getAdvisorPlaybookForTrip(tripId);
     const workflowResponse = await callMastraWorkflow(ITINERARY_WORKFLOW_ID, {
       userId: String(req.dbUserId),
       rawContent,
+      ...(advisorPlaybook ? { advisorPlaybook } : {}),
     });
 
     const { reviewQueueCount, autoCommittedEventCount, tripMetaUpdated } = await completeWorkflowIngest(
@@ -557,6 +512,8 @@ router.post("/trips/:tripId/staging/ai-ingest-stream", requireAuth, requireTripA
   };
 
   try {
+    const advisorPlaybook = await getAdvisorPlaybookForTrip(tripId);
+
     const createRes = await fetch(`${MAS_TRA_BASE_URL}/workflows/${ITINERARY_WORKFLOW_ID}/create-run?`, {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -584,6 +541,7 @@ router.post("/trips/:tripId/staging/ai-ingest-stream", requireAuth, requireTripA
         inputData: {
           userId: String(req.dbUserId),
           rawContent,
+          ...(advisorPlaybook ? { advisorPlaybook } : {}),
         },
       }),
     });
