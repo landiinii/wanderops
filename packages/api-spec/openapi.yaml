@@ -579,11 +579,11 @@ paths:
               $ref: "#/components/schemas/ConfirmStagingBody"
       responses:
         "201":
-          description: Committed itinerary event
+          description: Committed record (table depends on request body kind)
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ItineraryEvent"
+                $ref: "#/components/schemas/StagingCommitResult"
 
   /trips/{tripId}/staging/{stagingId}:
     delete:
@@ -1290,6 +1290,14 @@ components:
           type: integer
         rawRow:
           type: string
+        stagingKind:
+          type: string
+          nullable: true
+          enum: [event, asset, opportunity, note]
+        parsedPayload:
+          type: object
+          nullable: true
+          additionalProperties: true
         proposedType:
           type: ["string", "null"]
         proposedStartTime:
@@ -1324,6 +1332,109 @@ components:
         - rawContent
 
     ConfirmStagingBody:
+      description: |
+        Prefer a discriminated payload with `kind`. Legacy clients may POST the flat event shape
+        (no `kind`) which is treated as an itinerary event commit.
+      oneOf:
+        - $ref: "#/components/schemas/ConfirmStagingCommitEvent"
+        - $ref: "#/components/schemas/ConfirmStagingCommitAsset"
+        - $ref: "#/components/schemas/ConfirmStagingCommitOpportunity"
+        - $ref: "#/components/schemas/ConfirmStagingCommitNote"
+        - $ref: "#/components/schemas/ConfirmStagingLegacyEvent"
+
+    ConfirmStagingCommitEvent:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum: [event]
+        title:
+          type: string
+        eventType:
+          type: string
+        startTime:
+          type: string
+          format: date-time
+        endTime:
+          type: ["string", "null"]
+          format: date-time
+        locationName:
+          type: ["string", "null"]
+        details:
+          type: object
+          additionalProperties: true
+      required:
+        - kind
+        - title
+        - eventType
+        - startTime
+
+    ConfirmStagingCommitAsset:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum: [asset]
+        category:
+          type: string
+          enum: [lodging, transportation_local]
+        title:
+          type: string
+        locationName:
+          type: ["string", "null"]
+        details:
+          type: object
+          additionalProperties: true
+      required:
+        - kind
+        - category
+        - title
+
+    ConfirmStagingCommitOpportunity:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum: [opportunity]
+        title:
+          type: string
+        locationName:
+          type: ["string", "null"]
+        details:
+          type: object
+          additionalProperties: true
+      required:
+        - kind
+        - title
+
+    ConfirmStagingCommitNote:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum: [note]
+        title:
+          type: ["string", "null"]
+        content:
+          type: string
+        isTask:
+          type: boolean
+        dueAt:
+          type: ["string", "null"]
+          format: date-time
+        locationName:
+          type: ["string", "null"]
+        groupName:
+          type: ["string", "null"]
+        details:
+          type: object
+          additionalProperties: true
+      required:
+        - kind
+        - content
+        - isTask
+
+    ConfirmStagingLegacyEvent:
       type: object
       properties:
         title:
@@ -1340,11 +1451,151 @@ components:
           type: string
         details:
           type: object
+          additionalProperties: true
       required:
         - title
         - eventType
         - startTime
         - locationName
+
+    StagingCommitResult:
+      oneOf:
+        - $ref: "#/components/schemas/StagingCommittedEvent"
+        - $ref: "#/components/schemas/StagingCommittedAsset"
+        - $ref: "#/components/schemas/StagingCommittedOpportunity"
+        - $ref: "#/components/schemas/StagingCommittedNote"
+
+    StagingCommittedEvent:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum: [event]
+        id:
+          type: integer
+        tripId:
+          type: integer
+        locationId:
+          type: ["integer", "null"]
+        title:
+          type: string
+        startTime:
+          type: string
+          format: date-time
+        endTime:
+          type: ["string", "null"]
+          format: date-time
+        eventType:
+          type: string
+        details:
+          type: object
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - kind
+        - id
+        - tripId
+        - title
+        - startTime
+        - eventType
+        - details
+        - createdAt
+
+    StagingCommittedAsset:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum: [asset]
+        id:
+          type: integer
+        tripId:
+          type: integer
+        locationId:
+          type: ["integer", "null"]
+        category:
+          type: string
+          enum: [lodging, transportation_local]
+        title:
+          type: string
+        details:
+          type: object
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - kind
+        - id
+        - tripId
+        - category
+        - title
+        - details
+        - createdAt
+
+    StagingCommittedOpportunity:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum: [opportunity]
+        id:
+          type: integer
+        tripId:
+          type: integer
+        locationId:
+          type: ["integer", "null"]
+        title:
+          type: string
+        details:
+          type: object
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - kind
+        - id
+        - tripId
+        - title
+        - details
+        - createdAt
+
+    StagingCommittedNote:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum: [note]
+        id:
+          type: integer
+        tripId:
+          type: integer
+        locationId:
+          type: ["integer", "null"]
+        groupId:
+          type: ["integer", "null"]
+        title:
+          type: ["string", "null"]
+        content:
+          type: string
+        isTask:
+          type: boolean
+        dueAt:
+          type: ["string", "null"]
+          format: date-time
+        details:
+          type: object
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - kind
+        - id
+        - tripId
+        - content
+        - isTask
+        - details
+        - createdAt
 
     TripAsset:
       type: object

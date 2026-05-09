@@ -1,11 +1,20 @@
 import { useState, useRef, useEffect } from "react";
-import { Send, Paperclip, X, MessageCircle, Loader2, Bot, Sparkles } from "lucide-react";
+import { Send, Paperclip, X, MessageCircle, Loader2, Bot, Sparkles, Wrench } from "lucide-react";
+
+/** Mirrors `PlanningToolTraceEntry` from api-server planning-chat responses. */
+interface PlanningToolTraceEntry {
+  label: string;
+  toolName?: string;
+  summary: string;
+}
 
 interface Message {
   id: string;
   role: "user" | "assistant";
   content: string;
   files?: string[];
+  /** Planning assistant only: tools Mastra ran for this reply */
+  toolTrace?: PlanningToolTraceEntry[];
   timestamp: Date;
 }
 
@@ -13,6 +22,12 @@ interface ChatPanelProps {
   title?: string;
   subtitle?: string;
   showFileUpload?: boolean;
+  /** When set (advisor trip context), requests go to the planning assistant with itinerary edit tools. */
+  planningTripId?: number;
+  /** When set (guest / participant trip chat), concierge uses trip-scoped read-only DB tools. Ignored if `planningTripId` is set. */
+  conciergeTripId?: number;
+  /** Called after a successful planning assistant response (tools may have changed itinerary data). */
+  onPlanningReply?: () => void;
   className?: string;
   placeholder?: string;
 }
@@ -21,6 +36,9 @@ export function ChatPanel({
   title = "Your Concierge",
   subtitle,
   showFileUpload = false,
+  planningTripId,
+  conciergeTripId,
+  onPlanningReply,
   className = "",
   placeholder = "How can your concierge assist you today?",
 }: ChatPanelProps) {
@@ -121,33 +139,59 @@ export function ChatPanel({
           ? `\n\nAttached files: ${fileNames.join(", ")}`
           : "";
 
-      const response = await fetch("/api/ai/chat", {
+      const messagePayload = `${promptText}${fileContext}`.trim();
+      const isPlanning = typeof planningTripId === "number" && planningTripId > 0;
+      const useConciergeTrip =
+        !isPlanning && typeof conciergeTripId === "number" && conciergeTripId > 0;
+
+      const response = await fetch(isPlanning ? "/api/ai/planning-chat" : "/api/ai/chat", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ message: `${promptText}${fileContext}`.trim() }),
+        body: JSON.stringify(
+          isPlanning
+            ? { tripId: planningTripId, message: messagePayload }
+            : useConciergeTrip
+              ? { tripId: conciergeTripId, message: messagePayload }
+              : { message: messagePayload },
+        ),
       });
 
       if (!response.ok) {
         const body = (await response.json().catch(() => ({}))) as { error?: string };
-        throw new Error(body.error || "Concierge service request failed.");
+        throw new Error(
+          body.error ||
+            (isPlanning ? "Planning assistant request failed." : "Concierge service request failed."),
+        );
       }
 
-      const data = (await response.json()) as { reply?: string };
+      const data = (await response.json()) as {
+        reply?: string;
+        toolTrace?: PlanningToolTraceEntry[];
+      };
       const assistantMsg: Message = {
         id: crypto.randomUUID(),
         role: "assistant",
         content: data.reply || "I could not generate a response.",
+        toolTrace:
+          (isPlanning || useConciergeTrip) &&
+          Array.isArray(data.toolTrace) &&
+          data.toolTrace.length > 0
+            ? data.toolTrace
+            : undefined,
         timestamp: new Date(),
       };
       setMessages((prev) => [...prev, assistantMsg]);
+      if (isPlanning) {
+        onPlanningReply?.();
+      }
     } catch (error) {
       const assistantMsg: Message = {
         id: crypto.randomUUID(),
         role: "assistant",
         content:
           error instanceof Error
-            ? `I could not reach the concierge service right now. ${error.message}`
-            : "I could not reach the concierge service right now.",
+            ? `${planningTripId ? "Planning assistant" : "Concierge"} unavailable: ${error.message}`
+            : `${planningTripId ? "Planning assistant" : "Concierge"} unavailable right now.`,
         timestamp: new Date(),
       };
       setMessages((prev) => [...prev, assistantMsg]);
@@ -230,6 +274,28 @@ export function ChatPanel({
               }`}
             >
               {msg.content}
+              {msg.toolTrace && msg.toolTrace.length > 0 && (
+                <details className="mt-2 pt-2 border-t border-border/55">
+                  <summary className="flex items-center gap-1.5 text-[10px] text-muted-foreground font-mono cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+                    <Wrench className="w-3 h-3 shrink-0 opacity-70" />
+                    <span>
+                      Tools used ({msg.toolTrace.length})
+                    </span>
+                  </summary>
+                  <ul className="mt-1.5 space-y-1.5 pl-1">
+                    {msg.toolTrace.map((t, i) => (
+                      <li key={i} className="text-[10px] font-mono leading-snug">
+                        <div className="text-foreground/85">{t.label}</div>
+                        {t.summary ? (
+                          <div className="text-muted-foreground pl-2 border-l border-border/60 mt-0.5">
+                            {t.summary}
+                          </div>
+                        ) : null}
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
               {msg.files && msg.files.length > 0 && (
                 <div className="mt-2 pt-2 border-t border-border/50 space-y-1">
                   {msg.files.map((f) => (

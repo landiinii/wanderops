@@ -1,7 +1,7 @@
 import { Link } from "wouter";
 import { ChevronRight, Shield, MapPin, Globe, Sparkles } from "lucide-react";
-import wordmark from "@assets/Wordmark_Transparent_1778300747197.png";
-import logomark from "@assets/Logomark_Transparent_1778300747196.png";
+import wordmark from "@assets/transparent_wordmark.png";
+import logomark from "@assets/transparent_logo.png";
 
 export default function Landing() {
   return (

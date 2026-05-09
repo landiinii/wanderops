@@ -8,12 +8,13 @@ import { itineraryWorkflow } from './workflows/itinerary-workflow';
 import { conciergeWorkflow } from './workflows/concierge-workflow';
 import { itineraryAgent } from './agents/itinerary-agent';
 import { conciergeAgent } from './agents/concierge-agent';
+import { planningAgent } from './agents/planning-agent';
 import { itineraryScorers } from './scorers/itinerary-scorer';
 import { conciergeScorers } from './scorers/concierge-scorer';
 
 export const mastra = new Mastra({
   workflows: { itineraryWorkflow, conciergeWorkflow },
-  agents: { itineraryAgent, conciergeAgent },
+  agents: { itineraryAgent, conciergeAgent, planningAgent },
   scorers: { ...itineraryScorers, ...conciergeScorers },
   storage: new MastraCompositeStore({
     id: 'composite-storage',

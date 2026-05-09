@@ -1,7 +1,7 @@
 import { Link, useLocation } from "wouter";
 import { LayoutDashboard, Map, Compass, UserCircle, Eye, EyeOff } from "lucide-react";
 import { ViewModeProvider, useViewMode } from "@/contexts/ViewModeContext";
-import logomark from "@assets/Logomark_Transparent_1778300747196.png";
+import logomark from "@assets/transparent_logo.png";
 
 function SidebarContent() {
   const [location] = useLocation();

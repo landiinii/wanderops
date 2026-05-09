@@ -1,15 +1,15 @@
 import { Router, type IRouter } from "express";
 import { eq, and } from "drizzle-orm";
-import {
-  db,
-  stagingBufferTable,
-  itineraryEventsTable,
-  locationsTable,
-  activityLogTable,
-  tripsTable,
-} from "@workspace/db";
+import { z } from "zod";
+import { db, stagingBufferTable, activityLogTable, tripsTable } from "@workspace/db";
 import { requireAuth } from "../middlewares/requireAuth";
-import { UploadCsvBody, ConfirmStagingItemBody } from "@workspace/api-zod";
+import { UploadCsvBody } from "@workspace/api-zod";
+import {
+  parseConfirmBody,
+  commitDiscriminatedToTrip,
+  markStagingRowConfirmed,
+  type CommitDiscriminatedBody,
+} from "../lib/stagingCommit";
 
 const router: IRouter = Router();
 
@@ -17,6 +17,8 @@ const formatStaging = (item: typeof stagingBufferTable.$inferSelect) => ({
   id: item.id,
   tripId: item.tripId,
   rawRow: item.rawRow,
+  stagingKind: item.stagingKind ?? null,
+  parsedPayload: item.parsedPayload ?? null,
   proposedType: item.proposedType ?? null,
   proposedStartTime: item.proposedStartTime ?? null,
   proposedEndTime: item.proposedEndTime ?? null,
@@ -85,7 +87,6 @@ function parseCsvRow(row: string, headers: string[]): {
   };
 }
 
-// List staging items
 router.get("/trips/:tripId/staging", requireAuth, async (req, res): Promise<void> => {
   const raw = Array.isArray(req.params.tripId) ? req.params.tripId[0] : req.params.tripId;
   const tripId = parseInt(raw, 10);
@@ -99,7 +100,6 @@ router.get("/trips/:tripId/staging", requireAuth, async (req, res): Promise<void
   res.json(items.map(formatStaging));
 });
 
-// Upload CSV
 router.post("/trips/:tripId/staging", requireAuth, async (req, res): Promise<void> => {
   const raw = Array.isArray(req.params.tripId) ? req.params.tripId[0] : req.params.tripId;
   const tripId = parseInt(raw, 10);
@@ -132,6 +132,8 @@ router.post("/trips/:tripId/staging", requireAuth, async (req, res): Promise<voi
         .values({
           tripId,
           rawRow: row,
+          stagingKind: null,
+          parsedPayload: null,
           proposedType: (analyzed.proposedType as "Flight" | "Lodging" | "Activity") ?? null,
           proposedStartTime: analyzed.proposedStartTime ?? null,
           proposedEndTime: analyzed.proposedEndTime ?? null,
@@ -154,7 +156,6 @@ router.post("/trips/:tripId/staging", requireAuth, async (req, res): Promise<voi
   res.status(201).json(insertedItems.map(formatStaging));
 });
 
-// Confirm staging item — now commits to itinerary_events
 router.post("/trips/:tripId/staging/:stagingId/confirm", requireAuth, async (req, res): Promise<void> => {
   const rawTrip = Array.isArray(req.params.tripId) ? req.params.tripId[0] : req.params.tripId;
   const rawStg = Array.isArray(req.params.stagingId) ? req.params.stagingId[0] : req.params.stagingId;
@@ -166,72 +167,44 @@ router.post("/trips/:tripId/staging/:stagingId/confirm", requireAuth, async (req
     return;
   }
 
-  const parsed = ConfirmStagingItemBody.safeParse(req.body);
-  if (!parsed.success) {
-    res.status(400).json({ error: parsed.error.message });
+  let body: CommitDiscriminatedBody;
+  try {
+    body = parseConfirmBody(req.body);
+  } catch (e) {
+    res.status(400).json({ error: e instanceof z.ZodError ? e.message : "Invalid request body" });
     return;
   }
 
   const [staging] = await db
-    .update(stagingBufferTable)
-    .set({ status: "Confirmed" })
-    .where(and(eq(stagingBufferTable.id, stagingId), eq(stagingBufferTable.tripId, tripId)))
-    .returning();
+    .select()
+    .from(stagingBufferTable)
+    .where(and(eq(stagingBufferTable.id, stagingId), eq(stagingBufferTable.tripId, tripId)));
 
   if (!staging) {
     res.status(404).json({ error: "Staging item not found" });
     return;
   }
 
-  // Create location from locationName
-  let locationId: number | null = null;
-  if (parsed.data.locationName) {
-    const [loc] = await db
-      .insert(locationsTable)
-      .values({ name: parsed.data.locationName })
-      .returning();
-    locationId = loc.id;
+  if (staging.stagingKind && staging.stagingKind !== body.kind) {
+    res.status(400).json({ error: "Commit payload kind does not match staging item" });
+    return;
   }
 
-  // Commit to itinerary_events
-  const [event] = await db
-    .insert(itineraryEventsTable)
-    .values({
-      tripId,
-      locationId,
-      title: parsed.data.title,
-      startTime: parsed.data.startTime,
-      endTime: parsed.data.endTime ?? null,
-      eventType: parsed.data.eventType,
-      isBackup: false,
-      details: parsed.data.details ?? {},
-    })
-    .returning();
-
   const [trip] = await db.select().from(tripsTable).where(eq(tripsTable.id, tripId));
-  await db.insert(activityLogTable).values({
-    type: "item_confirmed",
-    tripId,
-    description: `"${parsed.data.title}" confirmed for "${trip?.name ?? "trip"}"`,
-  });
 
-  res.status(201).json({
-    id: event.id,
-    tripId: event.tripId,
-    locationId: event.locationId ?? null,
-    title: event.title,
-    startTime: event.startTime,
-    endTime: event.endTime ?? null,
-    eventType: event.eventType,
-    isBackup: event.isBackup,
-    details: event.details,
-    location: null,
-    resources: [],
-    createdAt: event.createdAt,
-  });
+  try {
+    const committed = await commitDiscriminatedToTrip(tripId, body, {
+      tripDisplayName: trip?.name ?? "trip",
+      afterInsert: () => markStagingRowConfirmed(stagingId, tripId),
+    });
+    res.status(201).json(committed);
+  } catch (error) {
+    res.status(502).json({
+      error: error instanceof Error ? error.message : "Commit failed",
+    });
+  }
 });
 
-// Discard staging item
 router.delete("/trips/:tripId/staging/:stagingId", requireAuth, async (req, res): Promise<void> => {
   const rawTrip = Array.isArray(req.params.tripId) ? req.params.tripId[0] : req.params.tripId;
   const rawStg = Array.isArray(req.params.stagingId) ? req.params.stagingId[0] : req.params.stagingId;

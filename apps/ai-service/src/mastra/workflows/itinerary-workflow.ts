@@ -11,6 +11,21 @@ import {
 const extractionPrompt = `Parse the provided raw itinerary source content and return only structured itinerary data.
 Treat the input as raw text from any file type (CSV, TXT, PDF extract, email export, notes, etc.).`;
 
+const stagingRowSchema = zod.object({
+  rawRow: zod.string(),
+  stagingKind: zod.enum(['event', 'asset', 'opportunity', 'note']),
+  parsedPayload: zod.record(zod.string(), zod.unknown()),
+  proposedType: zod.enum(['Flight', 'Lodging', 'Activity']).nullable(),
+  proposedStartTime: zod.string().nullable(),
+  proposedEndTime: zod.string().nullable(),
+  proposedLocation: zod.string().nullable(),
+  validationErrors: zod.string().nullable(),
+});
+
+function toPlainPayload(obj: unknown): Record<string, unknown> {
+  return JSON.parse(JSON.stringify(obj)) as Record<string, unknown>;
+}
+
 const parseItineraryStep = createStep({
   id: 'parse-itinerary-step',
   description: 'Uses the itinerary agent to structure raw source text',
@@ -25,8 +40,6 @@ const parseItineraryStep = createStep({
     const agent = mastra?.getAgent('itineraryAgent');
     if (!agent) throw new Error('Agent not found: itineraryAgent');
 
-    // Mastra passes schema to the provider as response_format (OpenAI strict structured output).
-    // See https://mastra.ai/docs/agents/structured-output
     const result = await agent.generate(
       `User ID: ${inputData.userId}
 
@@ -74,29 +87,15 @@ const toStagingRowsStep = createStep({
     normalizedData: itineraryNormalizedSchema,
   }),
   outputSchema: zod.object({
-    rows: zod.array(
-      zod.object({
-        rawRow: zod.string(),
-        proposedType: zod.enum(['Flight', 'Lodging', 'Activity']).nullable(),
-        proposedStartTime: zod.string().nullable(),
-        proposedEndTime: zod.string().nullable(),
-        proposedLocation: zod.string().nullable(),
-        validationErrors: zod.string().nullable(),
-      }),
-    ),
+    rows: zod.array(stagingRowSchema),
   }),
   execute: async ({ inputData }) => {
     const normalizedData = inputData.normalizedData as ItineraryNormalized;
-    const rows: Array<{
-      rawRow: string;
-      proposedType: 'Flight' | 'Lodging' | 'Activity' | null;
-      proposedStartTime: string | null;
-      proposedEndTime: string | null;
-      proposedLocation: string | null;
-      validationErrors: string | null;
-    }> = [
+    const rows: zod.infer<typeof stagingRowSchema>[] = [
       ...(normalizedData.events ?? []).map((event) => ({
-        rawRow: JSON.stringify(event),
+        rawRow: (event.sourceExcerpt ?? '').trim(),
+        stagingKind: 'event' as const,
+        parsedPayload: toPlainPayload(event),
         proposedType:
           event.category === 'transportation_to_from' ? ('Flight' as const) : ('Activity' as const),
         proposedStartTime: event.startTime != null ? String(event.startTime) : null,
@@ -105,7 +104,9 @@ const toStagingRowsStep = createStep({
         validationErrors: null,
       })),
       ...(normalizedData.assets ?? []).map((asset) => ({
-        rawRow: JSON.stringify(asset),
+        rawRow: (asset.sourceExcerpt ?? '').trim(),
+        stagingKind: 'asset' as const,
+        parsedPayload: toPlainPayload(asset),
         proposedType: asset.category === 'lodging' ? ('Lodging' as const) : ('Activity' as const),
         proposedStartTime: null,
         proposedEndTime: null,
@@ -113,15 +114,20 @@ const toStagingRowsStep = createStep({
         validationErrors: null,
       })),
       ...(normalizedData.opportunities ?? []).map((opportunity) => ({
-        rawRow: JSON.stringify(opportunity),
+        rawRow: (opportunity.sourceExcerpt ?? '').trim(),
+        stagingKind: 'opportunity' as const,
+        parsedPayload: toPlainPayload(opportunity),
         proposedType: 'Activity' as const,
         proposedStartTime: null,
         proposedEndTime: null,
-        proposedLocation: opportunity.locationName != null ? String(opportunity.locationName) : null,
+        proposedLocation:
+          opportunity.locationName != null ? String(opportunity.locationName) : null,
         validationErrors: null,
       })),
       ...(normalizedData.notes ?? []).map((note) => ({
-        rawRow: JSON.stringify(note),
+        rawRow: (note.sourceExcerpt ?? '').trim(),
+        stagingKind: 'note' as const,
+        parsedPayload: toPlainPayload(note),
         proposedType: 'Activity' as const,
         proposedStartTime: note.dueAt != null ? String(note.dueAt) : null,
         proposedEndTime: null,
@@ -143,16 +149,7 @@ const itineraryWorkflow = createWorkflow({
     userId: zod.string(),
   }),
   outputSchema: zod.object({
-    rows: zod.array(
-      zod.object({
-        rawRow: zod.string(),
-        proposedType: zod.enum(['Flight', 'Lodging', 'Activity']).nullable(),
-        proposedStartTime: zod.string().nullable(),
-        proposedEndTime: zod.string().nullable(),
-        proposedLocation: zod.string().nullable(),
-        validationErrors: zod.string().nullable(),
-      }),
-    ),
+    rows: zod.array(stagingRowSchema),
   }),
 })
   .then(parseItineraryStep)

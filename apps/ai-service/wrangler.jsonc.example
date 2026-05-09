@@ -1,0 +1,33 @@
+// Copy to wrangler.jsonc and fill in the ${...} values from `terraform output`.
+// Secrets are pushed separately by infrastructure/scripts/sync-worker-secrets.sh.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "${AI_WORKER_NAME}",
+  "account_id": "${CLOUDFLARE_ACCOUNT_ID}",
+  "main": "src/index.ts",
+  "compatibility_date": "2025-01-01",
+  "compatibility_flags": ["nodejs_compat"],
+
+  "observability": {
+    "enabled": true
+  },
+
+  "vars": {
+    "ENVIRONMENT": "${ENVIRONMENT}",
+    "SUPABASE_URL": "${SUPABASE_URL}"
+  },
+
+  "kv_namespaces": [
+    { "binding": "KV", "id": "${AI_WORKER_KV_ID}" }
+  ],
+
+  "services": [
+    { "binding": "API_SERVER", "service": "${API_WORKER_NAME}" }
+  ]
+
+  // Custom domain (uncomment when manage_dns = true and ai_domain is set).
+  //
+  // "routes": [
+  //   { "pattern": "${AI_WORKER_ROUTE_PATTERN}", "custom_domain": true }
+  // ]
+}

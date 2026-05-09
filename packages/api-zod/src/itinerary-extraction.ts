@@ -33,6 +33,8 @@ function assetEntrySchema<D extends zod.ZodTypeAny>(assetDetails: D, titleSchema
     category: CreateTripAssetBody.shape.category,
     title: titleSchema,
     locationName: zod.string().nullable().optional(),
+    /** Verbatim excerpt from the source document for this item. */
+    sourceExcerpt: zod.string().nullable().optional(),
     details: assetDetails,
   });
 }
@@ -44,6 +46,7 @@ function eventEntrySchema<D extends zod.ZodTypeAny>(eventDetails: D) {
     startTime: isoDateTimeSchema,
     endTime: isoDateTimeSchema.nullable().optional(),
     locationName: zod.string().nullable().optional(),
+    sourceExcerpt: zod.string().nullable().optional(),
     details: eventDetails,
   });
 }
@@ -52,6 +55,7 @@ function opportunityEntrySchema<D extends zod.ZodTypeAny>(opportunityDetails: D,
   return zod.object({
     title: titleSchema,
     locationName: zod.string().nullable().optional(),
+    sourceExcerpt: zod.string().nullable().optional(),
     details: opportunityDetails,
   });
 }
@@ -64,6 +68,7 @@ function noteEntrySchema<D extends zod.ZodTypeAny>(noteDetails: D, isTaskSchema:
     dueAt: isoDateTimeSchema.nullable().optional(),
     locationName: zod.string().nullable().optional(),
     groupName: zod.string().nullable().optional(),
+    sourceExcerpt: zod.string().nullable().optional(),
     details: noteDetails,
   });
 }
@@ -118,6 +123,7 @@ export function normalizeItineraryExtraction(
       category: asset.category,
       title: asset.title,
       locationName: asset.locationName,
+      sourceExcerpt: asset.sourceExcerpt,
       details: detailsArrayToObject(asset.details),
     })),
     events: data.events?.map((event) => ({
@@ -126,11 +132,13 @@ export function normalizeItineraryExtraction(
       startTime: event.startTime,
       endTime: event.endTime,
       locationName: event.locationName,
+      sourceExcerpt: event.sourceExcerpt,
       details: detailsArrayToObject(event.details),
     })),
     opportunities: data.opportunities?.map((opportunity) => ({
       title: opportunity.title,
       locationName: opportunity.locationName,
+      sourceExcerpt: opportunity.sourceExcerpt,
       details: detailsArrayToObject(opportunity.details),
     })),
     notes: data.notes?.map((note) => ({
@@ -140,6 +148,7 @@ export function normalizeItineraryExtraction(
       dueAt: note.dueAt,
       locationName: note.locationName,
       groupName: note.groupName,
+      sourceExcerpt: note.sourceExcerpt,
       details: detailsArrayToObject(note.details),
     })),
   };

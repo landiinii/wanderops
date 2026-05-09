@@ -1,0 +1,36 @@
+// Copy to wrangler.jsonc and fill in the ${...} values from `terraform output`.
+// In CI, run this through envsubst before `wrangler deploy`. Local helper:
+//
+//   eval "$(cd infrastructure/terraform && terraform output -json \
+//     | jq -r 'to_entries[] | select(.value.sensitive | not) | "export \(.key | ascii_upcase)=\(.value.value)"')"
+//   envsubst < apps/api-server/wrangler.jsonc.example > apps/api-server/wrangler.jsonc
+//
+// Secrets are pushed separately by infrastructure/scripts/sync-worker-secrets.sh.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "${API_WORKER_NAME}",
+  "account_id": "${CLOUDFLARE_ACCOUNT_ID}",
+  "main": "src/index.ts",
+  "compatibility_date": "2025-01-01",
+  "compatibility_flags": ["nodejs_compat"],
+
+  "observability": {
+    "enabled": true
+  },
+
+  "vars": {
+    "ENVIRONMENT": "${ENVIRONMENT}",
+    "SUPABASE_URL": "${SUPABASE_URL}"
+  },
+
+  "kv_namespaces": [
+    { "binding": "KV", "id": "${API_WORKER_KV_ID}" }
+  ]
+
+  // Custom domain (uncomment when manage_dns = true and api_domain is set).
+  // "routes" requires the apex zone to be in this Cloudflare account.
+  //
+  // "routes": [
+  //   { "pattern": "${API_WORKER_ROUTE_PATTERN}", "custom_domain": true }
+  // ]
+}

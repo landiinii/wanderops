@@ -6,7 +6,7 @@ import { createScorer } from '@mastra/core/evals';
 
 // Validates the agent successfully called its expected tool (e.g. looking up user info)
 export const conciergeToolCallScorer = createToolCallAccuracyScorerCode({
-  expectedTool: 'get-trip-details',
+  expectedTool: 'list-trip-itinerary-concierge',
   strictMode: false,
 });
 

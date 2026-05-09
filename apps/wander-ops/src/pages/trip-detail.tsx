@@ -22,12 +22,14 @@ import {
   useDeleteTravelGroup,
   useInviteParticipant,
   useRemoveParticipant,
+  useUpdateTrip,
   getListItineraryEventsQueryKey,
   getListTripAssetsQueryKey,
   getListOpportunitiesQueryKey,
   getListTripNotesQueryKey,
   getListTravelGroupsQueryKey,
   getGetTripQueryKey,
+  getListTripsQueryKey,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
@@ -43,7 +45,7 @@ import { Button } from "@/components/ui/button";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
 import {
@@ -74,6 +76,7 @@ import {
   StickyNote,
   CheckSquare,
   Square,
+  FileUp,
 } from "lucide-react";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -371,6 +374,54 @@ function DateTimeInlineField({
         </PopoverContent>
       </Popover>
     </div>
+  );
+}
+
+/** Date-only picker using the same Popover + Calendar pattern as `DateTimeInlineField`. */
+function TripDateOnlyField({
+  value,
+  onChange,
+  placeholder,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  placeholder: string;
+}) {
+  const selectedDate = value ? new Date(`${value}T00:00:00`) : undefined;
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button
+          type="button"
+          variant="outline"
+          className={cn(
+            "w-full justify-start text-left font-normal bg-input border-border hover:bg-input/90 min-w-0 h-9 text-sm",
+            !value && "text-muted-foreground",
+          )}
+        >
+          <Calendar className="mr-2 h-4 w-4 shrink-0" />
+          <span className="truncate font-sans">
+            {value ? format(new Date(`${value}T00:00:00`), "PPP") : placeholder}
+          </span>
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent className="w-[22rem] p-3 bg-card border-border" align="start">
+        <DatePickerCalendar
+          className="w-full [--cell-size:2.6rem]"
+          classNames={{
+            weekdays: "flex gap-1.5",
+            week: "mt-1.5 flex w-full gap-1.5",
+            weekday: "text-muted-foreground flex-1 rounded-md text-sm font-medium",
+          }}
+          mode="single"
+          selected={selectedDate}
+          onSelect={(date) => {
+            onChange(date ? format(date, "yyyy-MM-dd") : "");
+          }}
+          initialFocus
+        />
+      </PopoverContent>
+    </Popover>
   );
 }
 
@@ -1805,6 +1856,206 @@ type ModalState =
   | { kind: "opp"; editing: AnyOpportunity | null }
   | { kind: "note"; editing: AnyNote | null };
 
+function tripDateToInputValue(v: string | Date): string {
+  if (typeof v === "string") {
+    const m = v.match(/^(\d{4}-\d{2}-\d{2})/);
+    if (m) return m[1];
+    const d = new Date(v);
+    if (!isNaN(d.getTime())) return d.toISOString().slice(0, 10);
+    return "";
+  }
+  if (v instanceof Date && !isNaN(v.getTime())) return v.toISOString().slice(0, 10);
+  return "";
+}
+
+const tripStatusValues = ["active", "upcoming", "completed", "archived"] as const;
+
+const tripSettingsSchema = z
+  .object({
+    name: z.string().min(1, "Name is required"),
+    startDate: z.string().min(1, "Start date required"),
+    endDate: z.string().min(1, "End date required"),
+    status: z.enum(tripStatusValues),
+  })
+  .refine((data) => data.endDate >= data.startDate, {
+    message: "End date must be on or after start",
+    path: ["endDate"],
+  });
+
+type TripSettingsValues = z.infer<typeof tripSettingsSchema>;
+
+function TripSettingsDialog({
+  open,
+  onOpenChange,
+  tripId,
+  name,
+  startDate,
+  endDate,
+  status,
+  onSuccess,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  tripId: number;
+  name: string;
+  startDate: string | Date;
+  endDate: string | Date;
+  status: (typeof tripStatusValues)[number];
+  onSuccess: () => void;
+}) {
+  const { toast } = useToast();
+  const updateTrip = useUpdateTrip();
+  const form = useForm<TripSettingsValues>({
+    resolver: zodResolver(tripSettingsSchema),
+    defaultValues: {
+      name,
+      startDate: tripDateToInputValue(startDate),
+      endDate: tripDateToInputValue(endDate),
+      status,
+    },
+  });
+
+  useEffect(() => {
+    if (!open) return;
+    form.reset({
+      name,
+      startDate: tripDateToInputValue(startDate),
+      endDate: tripDateToInputValue(endDate),
+      status,
+    });
+  }, [open, name, startDate, endDate, status, form]);
+
+  const onSubmit = (values: TripSettingsValues) => {
+    updateTrip.mutate(
+      {
+        tripId,
+        data: {
+          name: values.name,
+          startDate: new Date(`${values.startDate}T12:00:00.000Z`),
+          endDate: new Date(`${values.endDate}T12:00:00.000Z`),
+          status: values.status,
+        },
+      },
+      {
+        onSuccess: () => {
+          toast({ title: "Expedition updated" });
+          onSuccess();
+          onOpenChange(false);
+        },
+        onError: (err: unknown) => {
+          toast({
+            title: "Could not update expedition",
+            description: err instanceof Error ? err.message : "Try again.",
+            variant: "destructive",
+          });
+        },
+      },
+    );
+  };
+
+  const pending = updateTrip.isPending;
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-md bg-card border-border">
+        <DialogHeader>
+          <DialogTitle className="font-serif font-light text-xl">Edit expedition</DialogTitle>
+        </DialogHeader>
+        <Form {...form}>
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 pt-1">
+            <FormField
+              control={form.control}
+              name="name"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel className="text-xs text-muted-foreground">Name</FormLabel>
+                  <FormControl>
+                    <Input {...field} className="bg-input border-border font-sans" placeholder="Trip name" />
+                  </FormControl>
+                  <FormMessage className="text-destructive text-xs" />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="status"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel className="text-xs text-muted-foreground">Status</FormLabel>
+                  <Select onValueChange={field.onChange} value={field.value}>
+                    <FormControl>
+                      <SelectTrigger className="bg-input border-border font-sans h-9 text-sm">
+                        <SelectValue placeholder="Status" />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent className="bg-card border-border">
+                      <SelectItem value="upcoming">Upcoming</SelectItem>
+                      <SelectItem value="active">Active</SelectItem>
+                      <SelectItem value="completed">Completed</SelectItem>
+                      <SelectItem value="archived">Archived</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <FormMessage className="text-destructive text-xs" />
+                </FormItem>
+              )}
+            />
+            <div className="grid grid-cols-2 gap-3">
+              <FormField
+                control={form.control}
+                name="startDate"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="text-xs text-muted-foreground">Start</FormLabel>
+                    <FormControl>
+                      <TripDateOnlyField
+                        value={field.value}
+                        onChange={field.onChange}
+                        placeholder="Select start date"
+                      />
+                    </FormControl>
+                    <FormMessage className="text-destructive text-xs" />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="endDate"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="text-xs text-muted-foreground">End</FormLabel>
+                    <FormControl>
+                      <TripDateOnlyField
+                        value={field.value}
+                        onChange={field.onChange}
+                        placeholder="Select end date"
+                      />
+                    </FormControl>
+                    <FormMessage className="text-destructive text-xs" />
+                  </FormItem>
+                )}
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                className="font-sans text-xs"
+                onClick={() => onOpenChange(false)}
+                disabled={pending}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" className="font-sans text-xs" disabled={pending}>
+                {pending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : "Save"}
+              </Button>
+            </div>
+          </form>
+        </Form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 export default function TripDetail() {
   const { tripId } = useParams();
   const id = Number(tripId);
@@ -1841,6 +2092,7 @@ export default function TripDetail() {
 
   const [activeTab, setActiveTab] = useState<"intel" | "schedule" | "groups" | "roster">("intel");
   const [modal, setModal] = useState<ModalState>({ kind: "none" });
+  const [tripSettingsOpen, setTripSettingsOpen] = useState(false);
 
   // Derived slices
   const typedEvents = events as AnyEvent[];
@@ -1940,7 +2192,21 @@ export default function TripDetail() {
                   )}
                   <span className="text-[10px] font-mono text-muted-foreground/50">#{trip.id}</span>
                 </div>
-                <h1 className="font-serif font-semibold text-3xl text-foreground mb-1.5">{trip.name}</h1>
+                <div className="flex items-start gap-2 mb-1.5">
+                  <h1 className="font-serif font-semibold text-3xl text-foreground flex-1 min-w-0">
+                    {trip.name}
+                  </h1>
+                  {isAdvisor && (
+                    <button
+                      type="button"
+                      onClick={() => setTripSettingsOpen(true)}
+                      className="shrink-0 p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/40 transition-colors mt-1"
+                      aria-label="Edit expedition details"
+                    >
+                      <Edit2 className="w-3 h-3" />
+                    </button>
+                  )}
+                </div>
                 {trip.hypeDescription && (
                   <p className="text-muted-foreground font-sans text-sm font-light mb-3 leading-relaxed max-w-lg">{trip.hypeDescription}</p>
                 )}
@@ -1961,10 +2227,10 @@ export default function TripDetail() {
                 <div className="flex gap-2 shrink-0 flex-wrap">
                   <Link
                     href={`/trips/${id}/staging`}
-                    className="flex items-center gap-1.5 border border-border text-muted-foreground hover:text-foreground hover:border-border/80 px-3 py-2 rounded-full text-xs font-sans transition-colors"
+                    className="flex items-center gap-2 bg-primary/10 text-primary border border-primary/30 hover:bg-primary/20 hover:border-primary/45 px-5 py-3 rounded-full text-sm font-medium font-sans transition-colors"
                   >
-                    <MapPin className="w-3.5 h-3.5" />
-                    CSV Intake
+                    <FileUp className="w-4 h-4 shrink-0" />
+                    File Upload
                   </Link>
                 </div>
               )}
@@ -2131,10 +2397,30 @@ export default function TripDetail() {
       <div className="w-72 shrink-0 border-l border-border h-screen sticky top-0 p-3">
         <ChatPanel
           title={isAdvisor ? "Planning Assistant" : "Your Concierge"}
-          subtitle={isAdvisor ? "AI-powered itinerary builder" : `Trip concierge for ${trip.name}`}
+          subtitle={
+            isAdvisor
+              ? "Ask questions and update itinerary events"
+              : `Trip concierge for ${trip.name}`
+          }
           showFileUpload={isAdvisor}
+          planningTripId={isAdvisor ? id : undefined}
+          conciergeTripId={isAdvisor ? undefined : id}
+          onPlanningReply={
+            isAdvisor
+              ? () => {
+                  void queryClient.invalidateQueries({ queryKey: getListItineraryEventsQueryKey(id) });
+                  void queryClient.invalidateQueries({ queryKey: getListTripAssetsQueryKey(id) });
+                  void queryClient.invalidateQueries({ queryKey: getListOpportunitiesQueryKey(id) });
+                  void queryClient.invalidateQueries({ queryKey: getListTripNotesQueryKey(id) });
+                }
+              : undefined
+          }
           className="h-full"
-          placeholder={isAdvisor ? "Describe an event to add, ask for suggestions, or upload documents." : "Ask your concierge about this journey."}
+          placeholder={
+            isAdvisor
+              ? "Ask about the schedule, or say what to change (times, titles, add/remove events). You can attach notes or PDFs for context."
+              : "Ask your concierge about this journey."
+          }
         />
       </div>
 
@@ -2176,6 +2462,25 @@ export default function TripDetail() {
           editingNote={modal.editing}
           tripId={id}
           onSuccess={refreshNotes}
+        />
+      )}
+      {isAdvisor && (
+        <TripSettingsDialog
+          open={tripSettingsOpen}
+          onOpenChange={setTripSettingsOpen}
+          tripId={id}
+          name={trip.name}
+          startDate={trip.startDate}
+          endDate={trip.endDate}
+          status={
+            tripStatusValues.includes(trip.status as (typeof tripStatusValues)[number])
+              ? (trip.status as (typeof tripStatusValues)[number])
+              : "upcoming"
+          }
+          onSuccess={() => {
+            void queryClient.invalidateQueries({ queryKey: getGetTripQueryKey(id) });
+            void queryClient.invalidateQueries({ queryKey: getListTripsQueryKey() });
+          }}
         />
       )}
     </div>

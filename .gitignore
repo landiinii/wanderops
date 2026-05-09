@@ -64,6 +64,19 @@ Thumbs.db
 .env.local
 !.env.example
 
+# Wrangler — generated from .example via `terraform output` + envsubst
+apps/*/wrangler.jsonc
+!apps/*/wrangler.jsonc.example
+.wrangler/
+
+# Terraform state lives in infrastructure/.gitignore but mirror the basics
+# so accidental usage outside that dir is still caught.
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+.terraform/
+
 .vscode
 .vscode/
 .vscode/*

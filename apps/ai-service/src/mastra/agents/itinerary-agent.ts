@@ -17,6 +17,7 @@ Hard requirements:
 - locations[] match CreateLocationBody: required name; optional address, latitude, longitude, googleMapsUrl, notes — use strings for latitude/longitude if present (not numbers).
 - Every "details" field must be an array of key/value objects:
   [{ "key": "confirmation", "value": "ABC123" }]
+- For each event, asset, opportunity, and note, set sourceExcerpt to a short verbatim quote from the raw source text that supports that row (required whenever the source contains relevant text; use "" only if there is no applicable span).
 
 Semantic mapping targets:
 - Assets: lodging, transportation_local
